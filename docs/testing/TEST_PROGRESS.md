@@ -13,6 +13,12 @@
 
 # Test Progress Log
 
+## Dashboard lightweight DTO projection (2026-12-02)
+- Added H2 PostgreSQL-mode repository coverage for tenant/date projection boundaries and item batch projection. Generated SQL shows only projected order/client columns and item order ID/name/quantity, with item rows ordered by ID even when inserted out of order. Item IDs are not selected into the production DTO.
+- Added service coverage for one batch call across IDs, no batch call for empty ranges, legacy summary fallback when item rows are empty, paired item summaries, and urgent DTO cutoff/status/order rules; controller tests preserve the model payload contract.
+- Focused tests: `mvn "-Dtest=DashboardOrderProjectionRepositoryTest,DashboardControllerTest,OrderServiceTest" test` — Pass, 31 tests, 0 failures/errors.
+- H2 SQL shape was runtime verified; actual PostgreSQL/Neon SQL and transfer were not measured.
+
 ## Dashboard urgent query elimination (2026-12-02)
 - Derived urgent notifications from the existing Company-scoped inclusive order-date range list, eliminating the second Company-scoped urgent-order fetch. Retained the inclusive delivery cutoff (`today + 7`), no lower delivery bound, final-status exclusions, and ascending delivery-date order.
 - Focused tests: `mvn "-Dtest=DashboardControllerTest,OrderServiceTest" test` — 26 passed, 0 failures/errors.

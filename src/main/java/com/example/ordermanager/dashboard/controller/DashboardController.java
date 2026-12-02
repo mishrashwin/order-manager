@@ -1,7 +1,7 @@
 package com.example.ordermanager.dashboard.controller;
 
 import com.example.ordermanager.company.entity.Company;
-import com.example.ordermanager.order.entity.Order;
+import com.example.ordermanager.dashboard.dto.DashboardOrderDTO;
 import com.example.ordermanager.order.entity.OrderStatus;
 import com.example.ordermanager.company.service.CompanyService;
 import com.example.ordermanager.order.service.OrderService;
@@ -35,7 +35,9 @@ public class DashboardController {
     this.securityContextHelper = securityContextHelper;
   }
 
-  /** Renders the tenant dashboard and derives urgent notices from its date-filtered orders. */
+  /**
+   * Renders the tenant dashboard from a lightweight projection and reuses it for urgent notices.
+   */
   @GetMapping("/dashboard")
   public String dashboard(@RequestParam(required = false) String startDate,
       @RequestParam(required = false) String endDate, Model model) {
@@ -54,7 +56,8 @@ public class DashboardController {
     model.addAttribute("startDate", start);
     model.addAttribute("endDate", end);
 
-    List<Order> orders = orderService.getOrdersByCompanyIdAndDateRange(companyId, start, end);
+    List<DashboardOrderDTO> orders =
+        orderService.getDashboardOrdersByCompanyIdAndDateRange(companyId, start, end);
     model.addAttribute("orders", orders);
 
     User currentUser = securityContextHelper.getUserFromContext();
@@ -63,7 +66,7 @@ public class DashboardController {
         : new PaymentReminderInfo(false, 0, 0, null, null);
     model.addAttribute("paymentReminder", reminder);
 
-    var urgentOrderNotifications = orderService.getUrgentOrdersFromOrders(orders).stream()
+    var urgentOrderNotifications = orderService.getUrgentDashboardOrders(orders).stream()
         .map(order -> Map.of("id", order.getId(), "customerName", order.getCustomerName(),
             "productName", order.getDisplayProductSummary(), "quantity",
             order.getDisplayQuantitySummary(), "deliveryDate", order.getDeliveryDate().toString()))

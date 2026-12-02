@@ -1,5 +1,7 @@
 package com.example.ordermanager.order.repository;
 
+import com.example.ordermanager.dashboard.dto.DashboardOrderDTO;
+import com.example.ordermanager.dashboard.dto.DashboardOrderItemDTO;
 import com.example.ordermanager.order.entity.Order;
 import com.example.ordermanager.order.entity.OrderStatus;
 import org.springframework.data.domain.Page;
@@ -17,6 +19,22 @@ import java.util.Optional;
 
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
+  /** Loads only dashboard order scalars and the client name for an inclusive tenant date range. */
+  @Query("SELECT new com.example.ordermanager.dashboard.dto.DashboardOrderDTO(o.id, c.name, "
+      + "o.productName, o.quantity, o.totalAmount, o.poOrderNo, o.status, o.orderDate, "
+      + "o.deliveryDate, o.orderNote) FROM Order o LEFT JOIN o.client c "
+      + "WHERE o.company.id = :companyId AND o.orderDate BETWEEN :startDate AND :endDate")
+  List<DashboardOrderDTO> findDashboardOrdersByCompanyIdAndOrderDateBetween(
+      @Param("companyId") Long companyId, @Param("startDate") LocalDate startDate,
+      @Param("endDate") LocalDate endDate);
+
+  /** Fetches item names and quantities in ID order for the selected dashboard order IDs. */
+  @Query("SELECT new com.example.ordermanager.dashboard.dto.DashboardOrderItemDTO(oi.order.id, "
+      + "oi.productName, oi.quantity) FROM OrderItem oi WHERE oi.order.id IN :orderIds "
+      + "ORDER BY oi.order.id, oi.id")
+  List<DashboardOrderItemDTO> findDashboardItemsByOrderIds(
+      @Param("orderIds") Collection<Long> orderIds);
+
   @EntityGraph(attributePaths = {"company", "client", "orderItems", "orderItems.product"})
   List<Order> findByCompanyId(Long companyId);
 

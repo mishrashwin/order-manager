@@ -178,6 +178,7 @@ Example:
 - Use indexes on DB
 - Avoid N+1 queries
 - Before adding a secondary dashboard query, check whether its records are a subset of an already loaded tenant-scoped dashboard result. When query boundaries match, derive the secondary view in memory and preserve its remaining status, cutoff, and sort rules.
+- For dashboard pages that need only a subset of order data, use a dashboard-specific scalar DTO projection rather than fetching a full `Order` graph. If cards need item summaries, fetch only item names and quantities for all selected order IDs in one tenant-bounded request path, ordered by item ID for deterministic output; avoid collection-fetch pagination and per-order queries.
 
 ## Lazy vs Eager:
 - Default → Lazy

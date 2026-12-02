@@ -176,6 +176,18 @@ Append one entry per completed optimization:
 - **Risks or follow-up:** Keep boundary/status/cutoff tests with future changes. No DTO projection, caching, or company lookup change included.
 - **Commit:** Not committed.
 
+### 2026-12-02 — Phase 3.2 dashboard lightweight DTO projection
+- **Problem confirmed:** Dashboard date-range reads hydrated full `Order` entities with eager company/client relationships and fetched item/product graphs, although dashboard cards/modal/notifications use only scalar order details, client name, and item product-name/quantity summaries.
+- **Evidence/baseline:** `DashboardController` loaded `List<Order>` using the entity-graph date-range repository method. Template audit identified order ID, client name, legacy product/quantity fallback, total amount, PO number, status, order date, delivery date, order note, and item product name/quantity as required. Product entity fields are not rendered. Before-query SQL was not captured separately for Phase 3.2.
+- **Change made:** Added tenant/date-scoped `DashboardOrderDTO` scalar JPQL and `DashboardOrderItemDTO` batch JPQL restricted to projected order IDs. Service attaches batch rows and applies the urgent cutoff/status/sort rules to the same projection list. Existing entity-based methods remain available to other workflows.
+- **Files changed:** Dashboard DTOs, `OrderRepository`, `OrderService`, `DashboardController`, focused repository/service/controller tests, backend performance rule, testing matrix/progress, and paired branch docs.
+- **README impact:** None; dashboard behavior and setup are unchanged. This internal read-path optimization is documented in this playbook.
+- **Tests run and results:** `mvn "-Dtest=DashboardOrderProjectionRepositoryTest,DashboardControllerTest,OrderServiceTest" test` — Pass, 31 tests, 0 failures/errors.
+- **Before/after SQL or query-count comparison:** After-change H2 SQL was runtime-captured by the repository test: order select contains the ten selected order/client values; item select contains parent order ID, product name, and quantity, ordered by item ID, with one `IN (...)` batch for the fixture. Service test verifies one batch call over all result IDs and zero item calls for empty results. Source comparison establishes old entity graph fetched company/client/item/product; no before SQL trace was captured. H2 SQL validates query shape, not PostgreSQL production execution.
+- **Neon transfer comparison (period):** Not measured; no production database was accessed.
+- **Risks or follow-up:** The previous item collection declared no ordering, so exact historical item-summary ordering is unspecified. The optimized summary now deterministically uses ascending `OrderItem.id`; tests cover IDs inserted out of order and legacy fallback when no item rows exist.
+- **Commit:** Not committed (explicitly deferred).
+
 ### [Date] — [Area]
 - **Problem confirmed:**
 - **Evidence/baseline:**

@@ -84,3 +84,30 @@ Record scenario ID, environment/build, role and tenant, exact steps, expected an
 **SQL comparison:** One tenant-scoped date-range order select remains; the separate urgent-order select was removed in code. Runtime SQL capture was blocked by the local dashboard redirecting to login without an authenticated tenant session. Neon transfer was not measured.
 
 **Overall status:** Pass for focused Phase 3.1 tests.
+
+## Phase 3.2 — Dashboard lightweight DTO projection
+
+### Objective and data fields
+Verify the dashboard retains the current card, modal, search, and urgent-notice output while reading only order ID, client name, product/quantity fallback, total amount, PO number, status, order/delivery dates, and note. Item summaries use stored product name and quantity, ordered by item ID ascending. Product entity fields and binary columns are not used by the dashboard.
+
+### Scenarios
+- **DASH-03 positive:** Run `OrderServiceTest.getDashboardOrdersByCompanyIdAndDateRange_batchesItemSummaries`; assert tenant/date-scoped projection results receive item summary values from one batch call for all result IDs.
+- **DASH-03 empty/negative:** Run `OrderServiceTest.getDashboardOrdersByCompanyIdAndDateRange_emptyOrdersSkipsBatchQuery`; an empty range returns no rows and issues no item batch query.
+- **DASH-03 item ordering/fallback:** Run `DashboardOrderProjectionRepositoryTest.dashboardProjections_selectScalarsAndOnlyReturnedTenantOrderItems` and `OrderServiceTest.getDashboardOrdersByCompanyIdAndDateRange_emptyItemRowsUseLegacySummary`; rows inserted with IDs out of sequence render ascending by ID with names paired to quantities, and no item rows use the legacy order-level summary.
+- **DASH-04 urgent regression:** Run `OrderServiceTest.getUrgentDashboardOrders_preservesEligibilityAndOrdering`; overdue through `today + 7` remain sorted ascending, null/later delivery dates and final statuses are excluded.
+- **Controller/UI model regression:** Run `DashboardControllerTest`; verify default and explicit inclusive date bounds, model projections, and urgent payload's ID/customer/product/quantity/date keys.
+- **Tenant isolation:** Verify repository projection invocation uses authenticated Company ID, and the batch query receives only order IDs from the projection results. No user-supplied tenant identifier is accepted.
+- **Database/migration/PDF/export/email:** No migration or such workflows apply.
+
+### Execution checklist and results
+- [x] Focused repository, `DashboardControllerTest`, and `OrderServiceTest` executed.
+- [x] Generated H2 SQL reviewed; production PostgreSQL SQL and transfer not measured.
+- [x] Run `git diff --check`.
+
+| Scenario / area | Status (Pass / Fail / Blocked) | Tester / date | Evidence or defect reference |
+|---|---|---|---|
+| Phase 3.2 focused suite | Pass | Codex / 2026-12-02 | 31 tests, 0 failures/errors |
+| H2 generated SQL shape | Pass | Codex / 2026-12-02 | Order selects ten order/client values; item batch selects order ID, product name, quantity and orders by item ID |
+| Runtime SQL / Neon transfer | Not run | Codex / 2026-12-02 | Runtime SQL/transfer not yet captured |
+
+**Overall status:** Pass for focused automated validation; production SQL and transfer were not measured.
