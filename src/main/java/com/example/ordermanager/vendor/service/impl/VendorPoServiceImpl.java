@@ -15,6 +15,8 @@ import com.example.ordermanager.vendor.entity.VendorPoItem;
 import com.example.ordermanager.vendor.entity.VendorPoStatus;
 import com.example.ordermanager.vendor.entity.VendorPoAddressSnapshot;
 import com.example.ordermanager.vendor.entity.VendorPoTermsTemplate;
+import com.example.ordermanager.vendor.dto.VendorPoListRow;
+import com.example.ordermanager.vendor.dto.VendorPoProductSummaryRow;
 import com.example.ordermanager.vendor.repository.VendorPoDeliveryTermRepository;
 import com.example.ordermanager.vendor.repository.VendorPoRepository;
 import com.example.ordermanager.vendor.repository.VendorRepository;
@@ -84,6 +86,12 @@ public class VendorPoServiceImpl implements VendorPoService {
     Long companyId = securityContextHelper.getCompanyIdFromContext();
     Company company = companyRepository.findById(companyId)
         .orElseThrow(() -> new IllegalStateException("Company not found"));
+    companyRepository.findAssetsByCompanyId(companyId).ifPresent(assets -> {
+      company.setLogoData(assets.getLogoData());
+      company.setLogoContentType(assets.getLogoContentType());
+      company.setSignatureData(assets.getSignatureData());
+      company.setSignatureContentType(assets.getSignatureContentType());
+    });
     po.setCompany(company);
 
     // Auto-generate PO number: company initials + sequence number (e.g., "ABC001")
@@ -260,6 +268,39 @@ public class VendorPoServiceImpl implements VendorPoService {
     }
     return vendorPoRepository.searchCurrentRevisionsByCompanyAndText(companyId,
         search.trim().toLowerCase(java.util.Locale.ROOT), pageable);
+  }
+
+  /** Loads a scalar paginated PO list and batches summaries for only the returned PO IDs. */
+  @Override
+  @Transactional(readOnly = true)
+  public Page<VendorPoListRow> searchVendorPoListRows(String search, Pageable pageable) {
+    Long companyId = securityContextHelper.getCompanyIdFromContext();
+    Page<VendorPoListRow> page = search == null || search.trim().isEmpty()
+        ? vendorPoRepository.findCurrentRevisionListRowsByCompany(companyId, pageable)
+        : vendorPoRepository.searchCurrentRevisionListRowsByCompanyAndText(companyId,
+            search.trim().toLowerCase(java.util.Locale.ROOT), pageable);
+    if (page.isEmpty()) {
+      return page;
+    }
+
+    java.util.List<Long> poIds = page.getContent().stream().map(VendorPoListRow::getId).toList();
+    java.util.Map<Long, java.util.List<String>> summaries = new java.util.LinkedHashMap<>();
+    for (VendorPoProductSummaryRow row : vendorPoRepository.findProductSummaryRowsByPoIds(poIds)) {
+      if (row.getProductName() == null) {
+        continue;
+      }
+      String productName = row.getProductName().trim();
+      if (productName.isBlank()) {
+        continue;
+      }
+      Integer quantity = row.getQuantity() == null ? null : row.getQuantity().intValue();
+      String productSummary = quantity == null ? productName : productName + " [" + quantity + "]";
+      summaries.computeIfAbsent(row.getVendorPoId(), ignored -> new java.util.ArrayList<>())
+          .add(productSummary);
+    }
+    page.getContent().forEach(row -> row.setDisplayProductSummary(
+        String.join(", ", summaries.getOrDefault(row.getId(), java.util.List.of()))));
+    return page;
   }
 
   // ── Status ─────────────────────────────────────────────────────────────────

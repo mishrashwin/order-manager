@@ -300,7 +300,7 @@ public class AdminController {
   @GetMapping("/company")
   public String viewCompany(Model model) {
     Long companyId = securityContextHelper.getCompanyIdFromContext();
-    Company company = companyService.getCompanyById(companyId)
+    Company company = companyService.getCompanyWithAssets(companyId)
         .orElseThrow(() -> new IllegalArgumentException("Company not found"));
     model.addAttribute("company", company);
     CompanyAddress billToAddress = companyAddressService.getDefaultBillToAddress().orElse(null);
@@ -335,7 +335,7 @@ public class AdminController {
   @GetMapping("/company/edit")
   public String showEditCompanyForm(Model model) {
     Long companyId = securityContextHelper.getCompanyIdFromContext();
-    Company company = companyService.getCompanyById(companyId)
+    Company company = companyService.getCompanyWithAssets(companyId)
         .orElseThrow(() -> new IllegalArgumentException("Company not found"));
     model.addAttribute("company", company);
     model.addAttribute("logoBase64", toBase64(company.getLogoData(), company.getLogoContentType()));

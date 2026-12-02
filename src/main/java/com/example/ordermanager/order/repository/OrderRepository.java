@@ -57,18 +57,6 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
   long countByClientId(Long clientId);
 
   /**
-   * TENANT-AWARE: Get orders by company with delivery date on or before a given date. Used for
-   * fetching overdue and upcoming urgent orders for dashboard notifications.
-   *
-   * @param companyId Company ID
-   * @param toDate Upper bound for delivery date (inclusive); orders with null delivery date are
-   *        excluded by JPA
-   * @return List of orders with delivery date less than or equal to the cutoff
-   */
-  @EntityGraph(attributePaths = {"company", "client", "orderItems", "orderItems.product"})
-  List<Order> findByCompanyIdAndDeliveryDateLessThanEqual(Long companyId, LocalDate toDate);
-
-  /**
    * Aggregate order statistics per client for a company within a date range. A LEFT JOIN is used so
    * orphaned legacy rows with no client relationship still appear as a single nullable-client
    * group.

@@ -51,6 +51,34 @@ class OrderServiceTest {
     orderService = new OrderService(orderRepository, clientRepository, companyService, helper);
   }
 
+  /** Preserves inclusive delivery cutoff, overdue ordering, and final-status exclusions. */
+  @Test
+  void getUrgentOrdersFromOrders_filtersCutoffAndFinalStatuses() {
+    LocalDate cutoff = LocalDate.now().plusDays(7);
+    Order overdue = urgentOrder(1L, LocalDate.now().minusDays(1), OrderStatus.CREATED);
+    Order onCutoff = urgentOrder(2L, cutoff, OrderStatus.DISPATCHED);
+    Order afterCutoff = urgentOrder(3L, cutoff.plusDays(1), OrderStatus.CREATED);
+    Order withoutDeliveryDate = urgentOrder(4L, null, OrderStatus.CREATED);
+    List<Order> orders =
+        new java.util.ArrayList<>(List.of(onCutoff, afterCutoff, overdue, withoutDeliveryDate));
+    long id = 5L;
+    for (OrderStatus status : OrderStatus.values()) {
+      if (status.isFinal()) {
+        orders.add(urgentOrder(id++, cutoff, status));
+      }
+    }
+
+    List<Order> result = orderService.getUrgentOrdersFromOrders(orders);
+
+    assertThat(result).extracting(Order::getId).containsExactly(1L, 2L);
+  }
+
+  /** Returns no urgent notices when the selected date-range dashboard list is empty. */
+  @Test
+  void getUrgentOrdersFromOrders_emptyInputReturnsEmpty() {
+    assertThat(orderService.getUrgentOrdersFromOrders(List.of())).isEmpty();
+  }
+
   // ── helpers ──────────────────────────────────────────────────────────────────
 
   private Client client(Long id, String name) {
@@ -67,6 +95,15 @@ class OrderServiceTest {
     o.setTotalAmount(amount);
     o.setOrderDate(LocalDate.of(2025, 1, 10));
     return o;
+  }
+
+  /** Creates an order fixture for urgent-notification date and status rules. */
+  private Order urgentOrder(Long id, LocalDate deliveryDate, OrderStatus status) {
+    Order order = new Order();
+    order.setId(id);
+    order.setDeliveryDate(deliveryDate);
+    order.setStatus(status);
+    return order;
   }
 
   // ── getClientOrderStats ───────────────────────────────────────────────────────

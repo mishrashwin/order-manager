@@ -13,6 +13,11 @@
 
 # Test Progress Log
 
+## Dashboard urgent query elimination (2026-12-02)
+- Derived urgent notifications from the existing Company-scoped inclusive order-date range list, eliminating the second Company-scoped urgent-order fetch. Retained the inclusive delivery cutoff (`today + 7`), no lower delivery bound, final-status exclusions, and ascending delivery-date order.
+- Focused tests: `mvn "-Dtest=DashboardControllerTest,OrderServiceTest" test` — 26 passed, 0 failures/errors.
+- Runtime SQL after-change capture was not performed; local dashboard requests redirect to login without an authenticated tenant session. Expected request SQL removes the former urgent-order select; production/Neon was not accessed.
+
 ## Vendor PO number sequence (2026-11-26)
 - Replaced count-based numbering with a transaction-bound PostgreSQL atomic counter keyed by Company and current prefix. V39 seeds the highest suffix, including revisions; allocator uses literal prefix matching and validates a numeric suffix.
 - Added PostgreSQL coverage for seed values (Company 2/APL=1, 4/LE=13, 6/LIPL=5), existing counters, missing counters, literal prefixes, revision rows, transaction rollback, and 48 concurrent allocations checked against the complete 15–62 range. The test makes 55 allocator calls: 54 committed and 1 rolled back.

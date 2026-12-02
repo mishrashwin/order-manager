@@ -9,8 +9,11 @@ import com.example.ordermanager.product.repository.ProductRepository;
 import com.example.ordermanager.utils.SecurityContextHelper;
 import com.example.ordermanager.vendor.entity.Vendor;
 import com.example.ordermanager.vendor.entity.VendorPo;
+import com.example.ordermanager.vendor.entity.VendorPoAddressSnapshot;
 import com.example.ordermanager.vendor.entity.VendorPoItem;
 import com.example.ordermanager.vendor.entity.VendorPoStatus;
+import com.example.ordermanager.vendor.dto.VendorPoListRow;
+import com.example.ordermanager.vendor.dto.VendorPoProductSummaryRow;
 import com.example.ordermanager.vendor.repository.VendorPoRepository;
 import com.example.ordermanager.vendor.repository.VendorRepository;
 import com.example.ordermanager.vendor.service.impl.VendorPoServiceImpl;
@@ -145,6 +148,33 @@ class VendorPoServiceTest {
     assertEquals("Net 30 days", result.getPaymentTerms());
   }
 
+  /** Verifies new PO financial snapshots retain explicitly loaded Company assets. */
+  @Test
+  void createVendorPo_snapshotsExplicitlyLoadedCompanyAssets() {
+    testVendorPo.setId(null);
+    byte[] logo = new byte[] {1, 2};
+    byte[] signature = new byte[] {3, 4};
+    com.example.ordermanager.company.repository.CompanyRepository.CompanyAssetProjection assets =
+        mock(
+            com.example.ordermanager.company.repository.CompanyRepository.CompanyAssetProjection.class);
+    when(assets.getLogoData()).thenReturn(logo);
+    when(assets.getLogoContentType()).thenReturn("image/png");
+    when(assets.getSignatureData()).thenReturn(signature);
+    when(assets.getSignatureContentType()).thenReturn("image/jpeg");
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(1L);
+    when(companyRepository.findById(1L)).thenReturn(Optional.of(testCompany));
+    when(companyRepository.findAssetsByCompanyId(1L)).thenReturn(Optional.of(assets));
+    when(vendorRepository.findByIdAndCompany_Id(1L, 1L)).thenReturn(Optional.of(testVendor));
+    when(vendorPoRepository.save(any(VendorPo.class))).thenAnswer(i -> i.getArgument(0));
+
+    VendorPo result = service.createVendorPo(testVendorPo);
+
+    assertArrayEquals(logo, result.getBuyerLogoData());
+    assertEquals("image/png", result.getBuyerLogoContentType());
+    assertArrayEquals(signature, result.getBuyerSignatureData());
+    assertEquals("image/jpeg", result.getBuyerSignatureContentType());
+  }
+
   @Test
   void createVendorPo_withItems_calculatesTotals() {
     testVendorPo.setId(null);
@@ -234,6 +264,39 @@ class VendorPoServiceTest {
     verify(vendorPoRepository).findByCompany_IdAndCurrentRevisionTrue(1L, PageRequest.of(0, 10));
     verify(vendorPoRepository, never()).searchCurrentRevisionsByCompanyAndText(anyLong(),
         anyString(), any());
+  }
+
+  /** Verifies the optimized list batches summaries for page IDs and preserves display formatting. */
+  @Test
+  void searchVendorPoListRows_batchesCurrentPageSummaries() {
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(1L);
+    VendorPoListRow row = new VendorPoListRow(41L, "PO-041", "Vendor", LocalDate.now(),
+        BigDecimal.TEN, VendorPoStatus.DRAFT, "creator", null);
+    Page<VendorPoListRow> expected = new PageImpl<>(java.util.List.of(row));
+    PageRequest pageable = PageRequest.of(2, 10);
+    when(vendorPoRepository.searchCurrentRevisionListRowsByCompanyAndText(1L, "widget", pageable))
+        .thenReturn(expected);
+    when(vendorPoRepository.findProductSummaryRowsByPoIds(java.util.List.of(41L)))
+        .thenReturn(java.util.List.of(
+            new VendorPoProductSummaryRow(41L, " Widget ", new BigDecimal("2.900")),
+            new VendorPoProductSummaryRow(41L, null, BigDecimal.ONE),
+            new VendorPoProductSummaryRow(41L, " ", BigDecimal.ONE)));
+
+    Page<VendorPoListRow> result = service.searchVendorPoListRows(" Widget ", pageable);
+
+    assertEquals("Widget [2]", result.getContent().get(0).getDisplayProductSummary());
+    verify(vendorPoRepository).findProductSummaryRowsByPoIds(java.util.List.of(41L));
+  }
+
+  /** Verifies no item summary query runs when the requested tenant page is empty. */
+  @Test
+  void searchVendorPoListRows_emptyPageSkipsSummaryQuery() {
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(1L);
+    when(vendorPoRepository.findCurrentRevisionListRowsByCompany(eq(1L), any(PageRequest.class)))
+        .thenReturn(Page.empty());
+
+    assertTrue(service.searchVendorPoListRows(null, PageRequest.of(0, 10)).isEmpty());
+    verify(vendorPoRepository, never()).findProductSummaryRowsByPoIds(any());
   }
 
   @Test
@@ -418,6 +481,14 @@ class VendorPoServiceTest {
     testVendorPo.setStatus(VendorPoStatus.SENT);
     testVendorPo.setCurrentRevision(true);
     testVendorPo.setRevisionNumber(0);
+    testVendorPo.setBuyerLogoData(new byte[] {1, 2});
+    testVendorPo.setBuyerLogoContentType("image/png");
+    testVendorPo.setBuyerSignatureData(new byte[] {3, 4});
+    testVendorPo.setBuyerSignatureContentType("image/jpeg");
+    VendorPoAddressSnapshot frozenAddress = new VendorPoAddressSnapshot();
+    frozenAddress.setAddressLine1("Frozen Road");
+    testVendorPo.setBillToSnapshot(frozenAddress);
+    testVendorPo.setTotalAmount(new BigDecimal("123.45"));
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(1L);
     when(securityContextHelper.getCurrentUsername()).thenReturn("admin");
     when(vendorPoRepository.findLockedByIdAndCompany_Id(1L, 1L))
@@ -433,6 +504,17 @@ class VendorPoServiceTest {
     assertEquals(VendorPoStatus.DRAFT, revision.getStatus());
     assertEquals(1, revision.getRevisionNumber());
     assertEquals(testVendorPo.getPoNumber(), revision.getPoNumber());
+    assertArrayEquals(testVendorPo.getBuyerLogoData(), revision.getBuyerLogoData());
+    assertArrayEquals(testVendorPo.getBuyerSignatureData(), revision.getBuyerSignatureData());
+    assertNotSame(testVendorPo.getBuyerLogoData(), revision.getBuyerLogoData());
+    assertNotSame(testVendorPo.getBuyerSignatureData(), revision.getBuyerSignatureData());
+    assertNotSame(testVendorPo.getBillToSnapshot(), revision.getBillToSnapshot());
+    assertEquals("Frozen Road", revision.getBillToSnapshot().getAddressLine1());
+    assertEquals(0, new BigDecimal("123.45").compareTo(revision.getTotalAmount()));
+    revision.getBuyerLogoData()[0] = 9;
+    revision.getBillToSnapshot().setAddressLine1("Changed Road");
+    assertEquals(1, testVendorPo.getBuyerLogoData()[0]);
+    assertEquals("Frozen Road", testVendorPo.getBillToSnapshot().getAddressLine1());
     verifyNoInteractions(poNumberSequence);
   }
 

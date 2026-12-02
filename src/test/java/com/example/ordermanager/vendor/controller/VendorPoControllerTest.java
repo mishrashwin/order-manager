@@ -13,6 +13,7 @@ import com.example.ordermanager.utils.SecurityContextHelper;
 import com.example.ordermanager.vendor.entity.Vendor;
 import com.example.ordermanager.vendor.entity.VendorPo;
 import com.example.ordermanager.vendor.entity.VendorPoStatus;
+import com.example.ordermanager.vendor.dto.VendorPoListRow;
 import com.example.ordermanager.vendor.service.VendorPoService;
 import com.example.ordermanager.vendor.service.VendorService;
 import java.util.Optional;
@@ -181,15 +182,19 @@ class VendorPoControllerTest {
   @Test
   @WithMockUser(username = "test@example.com", roles = {"USER"})
   void list_shouldReturnVendorPoListPage() throws Exception {
-    Page<VendorPo> vendorPoPage = new PageImpl<>(Arrays.asList(testVendorPo));
-    when(vendorPoService.searchVendorPos(null, null, null, PageRequest.of(0, 10)))
-        .thenReturn(vendorPoPage);
+    Page<VendorPoListRow> vendorPoPage = new PageImpl<>(
+        Arrays.asList(new VendorPoListRow(1L, "PO-001", "Test Vendor", LocalDate.now().plusWeeks(2),
+            java.math.BigDecimal.valueOf(1000), VendorPoStatus.DRAFT, "creator", "owner")));
+    org.springframework.data.domain.Pageable pageable =
+        PageRequest.of(0, 10, org.springframework.data.domain.Sort
+            .by(org.springframework.data.domain.Sort.Order.desc("poNumber")));
+    when(vendorPoService.searchVendorPoListRows(null, pageable)).thenReturn(vendorPoPage);
 
     mockMvc.perform(get("/vendor/pos/list-ajax")).andExpect(status().isOk())
         .andExpect(view().name("vendor/pos-list-ajax :: pos-table"))
         .andExpect(model().attributeExists("pos"));
 
-    verify(vendorPoService).searchVendorPos(null, null, null, PageRequest.of(0, 10));
+    verify(vendorPoService).searchVendorPoListRows(null, pageable);
   }
 
   @Test

@@ -160,6 +160,19 @@ public class CompanyService {
     return companyRepository.findById(id);
   }
 
+  /** Loads company display fields and explicitly hydrates logo/signature assets for asset views. */
+  public Optional<Company> getCompanyWithAssets(Long id) {
+    return companyRepository.findById(id).map(company -> {
+      companyRepository.findAssetsByCompanyId(id).ifPresent(assets -> {
+        company.setLogoData(assets.getLogoData());
+        company.setLogoContentType(assets.getLogoContentType());
+        company.setSignatureData(assets.getSignatureData());
+        company.setSignatureContentType(assets.getSignatureContentType());
+      });
+      return company;
+    });
+  }
+
   /**
    * Get company by name
    */
@@ -209,6 +222,7 @@ public class CompanyService {
   /**
    * Update company details
    */
+  @Transactional
   public Company updateCompany(Long companyId, Company updatedCompany) {
     Company company = companyRepository.findById(companyId).orElseThrow(
         () -> new IllegalArgumentException("Company with ID " + companyId + " not found"));
@@ -247,7 +261,16 @@ public class CompanyService {
       company.setSignatureContentType(updatedCompany.getSignatureContentType());
     }
 
-    return companyRepository.save(company);
+    Company savedCompany = companyRepository.save(company);
+    if (updatedCompany.getLogoData() != null) {
+      companyRepository.updateLogoAsset(companyId, updatedCompany.getLogoData(),
+          updatedCompany.getLogoContentType());
+    }
+    if (updatedCompany.getSignatureData() != null) {
+      companyRepository.updateSignatureAsset(companyId, updatedCompany.getSignatureData(),
+          updatedCompany.getSignatureContentType());
+    }
+    return savedCompany;
   }
 
   public List<Company> getPendingCompanies() {

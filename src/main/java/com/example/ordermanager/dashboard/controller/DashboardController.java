@@ -35,6 +35,7 @@ public class DashboardController {
     this.securityContextHelper = securityContextHelper;
   }
 
+  /** Renders the tenant dashboard and derives urgent notices from its date-filtered orders. */
   @GetMapping("/dashboard")
   public String dashboard(@RequestParam(required = false) String startDate,
       @RequestParam(required = false) String endDate, Model model) {
@@ -53,8 +54,8 @@ public class DashboardController {
     model.addAttribute("startDate", start);
     model.addAttribute("endDate", end);
 
-    model.addAttribute("orders",
-        orderService.getOrdersByCompanyIdAndDateRange(companyId, start, end));
+    List<Order> orders = orderService.getOrdersByCompanyIdAndDateRange(companyId, start, end);
+    model.addAttribute("orders", orders);
 
     User currentUser = securityContextHelper.getUserFromContext();
     PaymentReminderInfo reminder = "ADMIN".equalsIgnoreCase(currentUser.getRole())
@@ -62,8 +63,7 @@ public class DashboardController {
         : new PaymentReminderInfo(false, 0, 0, null, null);
     model.addAttribute("paymentReminder", reminder);
 
-    var urgentOrderNotifications = orderService.getUrgentOrdersByCompanyId(companyId).stream()
-        .filter(order -> isWithinSelectedDateRange(order, start, end))
+    var urgentOrderNotifications = orderService.getUrgentOrdersFromOrders(orders).stream()
         .map(order -> Map.of("id", order.getId(), "customerName", order.getCustomerName(),
             "productName", order.getDisplayProductSummary(), "quantity",
             order.getDisplayQuantitySummary(), "deliveryDate", order.getDeliveryDate().toString()))
@@ -71,13 +71,6 @@ public class DashboardController {
     model.addAttribute("urgentOrders", urgentOrderNotifications);
 
     return "dashboard";
-  }
-
-  private boolean isWithinSelectedDateRange(Order order, LocalDate start, LocalDate end) {
-    if (order.getOrderDate() == null) {
-      return false;
-    }
-    return !order.getOrderDate().isBefore(start) && !order.getOrderDate().isAfter(end);
   }
 
 }

@@ -73,8 +73,9 @@ public class VendorPoController {
       @RequestParam(required = false, defaultValue = "10") int size, Model model) {
     org.springframework.data.domain.Sort sort = org.springframework.data.domain.Sort
         .by(org.springframework.data.domain.Sort.Order.desc("poNumber"));
-    Page<VendorPo> posPage =
-        vendorPoService.searchVendorPos(null, null, search, PageRequest.of(page, size, sort));
+    org.springframework.data.domain.Pageable pageable = PageRequest.of(page, size, sort);
+    org.springframework.data.domain.Page<com.example.ordermanager.vendor.dto.VendorPoListRow> posPage =
+        vendorPoService.searchVendorPoListRows(search, pageable);
     model.addAttribute("pos", posPage);
     model.addAttribute("currentPage", page + 1);
     model.addAttribute("totalPages", posPage.getTotalPages());

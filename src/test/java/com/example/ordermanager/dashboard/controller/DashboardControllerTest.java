@@ -1,6 +1,7 @@
 package com.example.ordermanager.dashboard.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.ordermanager.company.entity.Company;
@@ -46,21 +47,22 @@ class DashboardControllerTest {
         securityContextHelper);
   }
 
+  /** Ensures the selected tenant date-range orders supply urgent notice rendering. */
   @Test
-  void dashboard_filtersUrgentOrdersBySelectedDateRange() {
+  void dashboard_derivesUrgentNoticesFromDateFilteredOrders() {
     LocalDate start = LocalDate.of(2026, 3, 1);
     LocalDate end = LocalDate.of(2026, 3, 31);
 
     Order inRange = urgentOrder(1L, LocalDate.of(2026, 3, 10), LocalDate.of(2026, 2, 28));
-    Order outOfRange = urgentOrder(2L, LocalDate.of(2026, 2, 10), LocalDate.of(2026, 2, 20));
+    List<Order> dashboardOrders = List.of(inRange);
 
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
     when(securityContextHelper.getUserFromContext()).thenReturn(user("ADMIN"));
     when(companyService.getCompanyById(5L)).thenReturn(Optional.of(company("ACME")));
     when(paymentService.getPaymentReminderInfo(5L))
         .thenReturn(new PaymentReminderInfo(true, 4, 2026, "April 2026", new BigDecimal("999.00")));
-    when(orderService.getOrdersByCompanyIdAndDateRange(5L, start, end)).thenReturn(List.of());
-    when(orderService.getUrgentOrdersByCompanyId(5L)).thenReturn(List.of(inRange, outOfRange));
+    when(orderService.getOrdersByCompanyIdAndDateRange(5L, start, end)).thenReturn(dashboardOrders);
+    when(orderService.getUrgentOrdersFromOrders(dashboardOrders)).thenReturn(dashboardOrders);
 
     Model model = new ConcurrentModel();
     String view = dashboardController.dashboard(start.toString(), end.toString(), model);
@@ -77,38 +79,41 @@ class DashboardControllerTest {
     assertThat(urgentOrders.get(0).get("id")).isEqualTo(1L);
     assertThat(urgentOrders.get(0).get("productName")).isEqualTo("Product [2]");
     assertThat(urgentOrders.get(0).get("quantity")).isEqualTo("Product [2]");
+    verify(orderService).getUrgentOrdersFromOrders(dashboardOrders);
   }
 
+  /** Ensures orders on both inclusive selected-date boundaries are used for notifications. */
   @Test
-  void dashboard_excludesUrgentOrdersWithNullOrderDate() {
-    LocalDate today = LocalDate.now();
-    LocalDate defaultStart = today.minusMonths(1);
-
-    Order nullOrderDate = urgentOrder(1L, null, today.minusDays(1));
-    Order inRange = urgentOrder(2L, today.minusDays(2), today.minusDays(1));
+  void dashboard_keepsOrdersAtSelectedDateRangeBoundaries() {
+    LocalDate start = LocalDate.of(2026, 3, 1);
+    LocalDate end = LocalDate.of(2026, 3, 31);
+    Order onStart = urgentOrder(3L, start, LocalDate.now());
+    Order onEnd = urgentOrder(4L, end, LocalDate.now().minusDays(1));
+    List<Order> dashboardOrders = List.of(onStart, onEnd);
 
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(7L);
     when(securityContextHelper.getUserFromContext()).thenReturn(user("ADMIN"));
     when(companyService.getCompanyById(7L)).thenReturn(Optional.of(company("BETA")));
     when(paymentService.getPaymentReminderInfo(7L))
         .thenReturn(new PaymentReminderInfo(false, 0, 0, null, null));
-    when(orderService.getOrdersByCompanyIdAndDateRange(7L, defaultStart, today))
-        .thenReturn(List.of());
-    when(orderService.getUrgentOrdersByCompanyId(7L)).thenReturn(List.of(nullOrderDate, inRange));
+    when(orderService.getOrdersByCompanyIdAndDateRange(7L, start, end)).thenReturn(dashboardOrders);
+    when(orderService.getUrgentOrdersFromOrders(dashboardOrders)).thenReturn(dashboardOrders);
 
     Model model = new ConcurrentModel();
-    dashboardController.dashboard(null, null, model);
+    dashboardController.dashboard(start.toString(), end.toString(), model);
 
     @SuppressWarnings("unchecked")
     List<Map<String, Object>> urgentOrders =
         (List<Map<String, Object>>) model.getAttribute("urgentOrders");
 
-    assertThat(urgentOrders).hasSize(1);
-    assertThat(urgentOrders.get(0).get("id")).isEqualTo(2L);
+    assertThat(urgentOrders).extracting(order -> order.get("id")).containsExactly(3L, 4L);
+    verify(orderService).getOrdersByCompanyIdAndDateRange(7L, start, end);
+    verify(orderService).getUrgentOrdersFromOrders(dashboardOrders);
   }
 
+  /** Ensures an empty dashboard date range produces no urgent notifications. */
   @Test
-  void dashboard_nonAdminUserGetsInactivePaymentReminder() {
+  void dashboard_emptyDateRange_hasNoUrgentNotifications() {
     LocalDate today = LocalDate.now();
     LocalDate defaultStart = today.minusMonths(1);
 
@@ -117,7 +122,7 @@ class DashboardControllerTest {
     when(companyService.getCompanyById(9L)).thenReturn(Optional.of(company("GAMMA")));
     when(orderService.getOrdersByCompanyIdAndDateRange(9L, defaultStart, today))
         .thenReturn(List.of());
-    when(orderService.getUrgentOrdersByCompanyId(9L)).thenReturn(List.of());
+    when(orderService.getUrgentOrdersFromOrders(List.of())).thenReturn(List.of());
 
     Model model = new ConcurrentModel();
     dashboardController.dashboard(null, null, model);
@@ -125,6 +130,8 @@ class DashboardControllerTest {
     PaymentReminderInfo reminder = (PaymentReminderInfo) model.getAttribute("paymentReminder");
     assertThat(reminder).isNotNull();
     assertThat(reminder.active()).isFalse();
+    assertThat(model.getAttribute("urgentOrders")).isEqualTo(List.of());
+    verify(orderService).getUrgentOrdersFromOrders(List.of());
   }
 
   private Company company(String name) {

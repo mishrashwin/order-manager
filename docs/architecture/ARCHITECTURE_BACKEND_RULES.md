@@ -177,6 +177,7 @@ Example:
 - Use pagination
 - Use indexes on DB
 - Avoid N+1 queries
+- Before adding a secondary dashboard query, check whether its records are a subset of an already loaded tenant-scoped dashboard result. When query boundaries match, derive the secondary view in memory and preserve its remaining status, cutoff, and sort rules.
 
 ## Lazy vs Eager:
 - Default → Lazy
