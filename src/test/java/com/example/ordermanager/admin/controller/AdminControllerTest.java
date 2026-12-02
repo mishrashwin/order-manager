@@ -435,7 +435,7 @@ class AdminControllerTest {
     billTo.setAddressLine1("12 Current Road");
     billTo.setGstin("27CURRENTGSTIN");
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
-    when(companyService.getCompanyById(5L)).thenReturn(Optional.of(company));
+    when(companyService.getCompanyWithAssets(5L)).thenReturn(Optional.of(company));
     when(companyAddressService.getDefaultBillToAddress()).thenReturn(Optional.of(billTo));
 
     Model model = new ConcurrentModel();
@@ -445,6 +445,7 @@ class AdminControllerTest {
     assertThat(model.getAttribute("billToAddress")).isSameAs(billTo);
     assertThat(model.getAttribute("billToAddressDisplay")).isEqualTo("12 Current Road, India");
     assertThat(model.getAttribute("companyDisplayGstin")).isEqualTo("27CURRENTGSTIN");
+    verify(companyService).getCompanyWithAssets(5L);
   }
 
   /** Falls back to the legacy Company GSTIN when the active Bill To address has none. */
@@ -455,13 +456,14 @@ class AdminControllerTest {
     company.setGstn("LEGACY-GSTIN");
     CompanyAddress billTo = new CompanyAddress();
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
-    when(companyService.getCompanyById(5L)).thenReturn(Optional.of(company));
+    when(companyService.getCompanyWithAssets(5L)).thenReturn(Optional.of(company));
     when(companyAddressService.getDefaultBillToAddress()).thenReturn(Optional.of(billTo));
 
     Model model = new ConcurrentModel();
     adminController.viewCompany(model);
 
     assertThat(model.getAttribute("companyDisplayGstin")).isEqualTo("LEGACY-GSTIN");
+    verify(companyService).getCompanyWithAssets(5L);
   }
 
   @Test

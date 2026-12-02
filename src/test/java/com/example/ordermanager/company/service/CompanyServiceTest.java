@@ -186,6 +186,41 @@ class CompanyServiceTest {
         .hasMessageContaining("Company with ID 99 not found");
   }
 
+  /** Verifies ordinary company lookups do not request logo or signature bytes. */
+  @Test
+  void getCompanyById_doesNotLoadAssets() {
+    Company company = new Company();
+    company.setId(12L);
+    when(companyRepository.findById(12L)).thenReturn(Optional.of(company));
+
+    assertThat(companyService.getCompanyById(12L)).contains(company);
+    verify(companyRepository, never()).findAssetsByCompanyId(12L);
+  }
+
+  /** Verifies asset views explicitly hydrate both binary fields and their content types. */
+  @Test
+  void getCompanyWithAssets_loadsBothAssetsExplicitly() {
+    Company company = new Company();
+    company.setId(12L);
+    byte[] logo = new byte[] {1, 2};
+    byte[] signature = new byte[] {3, 4};
+    CompanyRepository.CompanyAssetProjection assets =
+        org.mockito.Mockito.mock(CompanyRepository.CompanyAssetProjection.class);
+    when(assets.getLogoData()).thenReturn(logo);
+    when(assets.getLogoContentType()).thenReturn("image/png");
+    when(assets.getSignatureData()).thenReturn(signature);
+    when(assets.getSignatureContentType()).thenReturn("image/jpeg");
+    when(companyRepository.findById(12L)).thenReturn(Optional.of(company));
+    when(companyRepository.findAssetsByCompanyId(12L)).thenReturn(Optional.of(assets));
+
+    Company result = companyService.getCompanyWithAssets(12L).orElseThrow();
+
+    assertThat(result.getLogoData()).containsExactly(logo);
+    assertThat(result.getLogoContentType()).isEqualTo("image/png");
+    assertThat(result.getSignatureData()).containsExactly(signature);
+    assertThat(result.getSignatureContentType()).isEqualTo("image/jpeg");
+  }
+
   @Test
   void updateCompany_shouldUpdateAllFieldsSuccessfully() {
     Company existingCompany = new Company();
@@ -210,6 +245,54 @@ class CompanyServiceTest {
     assertThat(result.getBio()).isEqualTo("New bio description");
     assertThat(result.getGstn()).isEqualTo("27AAAPL1234C1ZV");
     verify(companyRepository).save(existingCompany);
+  }
+
+  /** Verifies uploaded assets use narrow updates and an omitted asset remains untouched. */
+  @Test
+  void updateCompany_updatesOnlyUploadedAssetColumns() {
+    Company existingCompany = new Company();
+    existingCompany.setId(5L);
+    existingCompany.setName("Company Name");
+    Company updatedCompany = new Company();
+    updatedCompany.setLogoData(new byte[] {7, 8});
+    updatedCompany.setLogoContentType("image/png");
+    when(companyRepository.findById(5L)).thenReturn(Optional.of(existingCompany));
+    when(companyRepository.save(any(Company.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    companyService.updateCompany(5L, updatedCompany);
+
+    verify(companyRepository).updateLogoAsset(5L, updatedCompany.getLogoData(), "image/png");
+    verify(companyRepository, never()).updateSignatureAsset(eq(5L), any(), any());
+  }
+
+  /** Verifies signature uploads use the signature-only update and preserve the existing logo. */
+  @Test
+  void updateCompany_updatesSignatureWithoutTouchingLogo() {
+    Company existingCompany = new Company();
+    existingCompany.setId(5L);
+    existingCompany.setLogoData(new byte[] {1, 2});
+    Company updatedCompany = new Company();
+    updatedCompany.setSignatureData(new byte[] {3, 4});
+    updatedCompany.setSignatureContentType("image/jpeg");
+    when(companyRepository.findById(5L)).thenReturn(Optional.of(existingCompany));
+    when(companyRepository.save(any(Company.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    companyService.updateCompany(5L, updatedCompany);
+
+    verify(companyRepository).updateSignatureAsset(5L, updatedCompany.getSignatureData(),
+        "image/jpeg");
+    verify(companyRepository, never()).updateLogoAsset(eq(5L), any(), any());
+  }
+
+  /** Verifies asset lookup for an unknown Company does not issue an asset query. */
+  @Test
+  void getCompanyWithAssets_unknownCompanyDoesNotQueryAssets() {
+    when(companyRepository.findById(99L)).thenReturn(Optional.empty());
+
+    assertThat(companyService.getCompanyWithAssets(99L)).isEmpty();
+    verify(companyRepository, never()).findAssetsByCompanyId(99L);
   }
 
   @Test

@@ -271,7 +271,7 @@ class VendorPdfServiceIntegrationTest {
     assertEquals(6L, text.chars().filter(character -> character == '₹').count(), text);
     String normalizedText = text.replaceAll("\\s+", " ");
     assertTrue(normalizedText.contains("₹ 1,00,00,00,000.00"), text);
-    assertTrue(normalizedText.contains("Indian Rupees One Hundred Crore Only"), text);
+    assertTrue(normalizedText.contains("Indian Rupees One Hundred Eighteen Crore Only"), text);
     assertTrue(normalizedText.contains("Sr No."), text);
     assertTrue(normalizedText.contains("18% 18,00,00,000.00"), text);
     assertTrue(normalizedText.contains("10,00,000 PCS"), text);

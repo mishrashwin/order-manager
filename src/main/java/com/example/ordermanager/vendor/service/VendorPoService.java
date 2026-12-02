@@ -2,6 +2,7 @@ package com.example.ordermanager.vendor.service;
 
 import com.example.ordermanager.vendor.entity.VendorPo;
 import com.example.ordermanager.vendor.entity.VendorPoStatus;
+import com.example.ordermanager.vendor.dto.VendorPoListRow;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,6 +21,9 @@ public interface VendorPoService {
 
   Page<VendorPo> searchVendorPos(LocalDate startDate, LocalDate endDate, String search,
       Pageable pageable);
+
+  /** Returns the optimized current-revision list page for the authenticated Company. */
+  Page<VendorPoListRow> searchVendorPoListRows(String search, Pageable pageable);
 
   VendorPo changeStatus(Long id, VendorPoStatus status);
 
