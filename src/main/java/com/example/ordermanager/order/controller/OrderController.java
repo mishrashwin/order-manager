@@ -89,14 +89,16 @@ public class OrderController {
   public String saveOrder(@ModelAttribute("order") Order order,
       @RequestParam(required = false) List<Long> itemProductIds,
       @RequestParam(required = false) List<Integer> itemQuantities,
-      @RequestParam(required = false) List<Double> itemUnitPrices, Model model,
+      @RequestParam(required = false, name = "itemPreGstUnitPrices")
+          List<Double> itemPreGstUnitPrices,
+      Model model,
       RedirectAttributes redirectAttributes) {
     try {
       if (order.getStatus() == null) {
         order.setStatus(OrderStatus.CREATED);
       }
       Long companyId = securityContextHelper.getCompanyIdFromContext();
-      buildOrderItems(order, itemProductIds, itemQuantities, itemUnitPrices);
+      buildOrderItems(order, itemProductIds, itemQuantities, itemPreGstUnitPrices);
       Order savedOrder = orderService.createOrderWithCompany(order, companyId);
       // ── audit ──
       try {
@@ -151,7 +153,9 @@ public class OrderController {
   public String updateOrder(@PathVariable Long id, @ModelAttribute("order") Order updatedOrder,
       @RequestParam(required = false) List<Long> itemProductIds,
       @RequestParam(required = false) List<Integer> itemQuantities,
-      @RequestParam(required = false) List<Double> itemUnitPrices, Model model,
+      @RequestParam(required = false, name = "itemPreGstUnitPrices")
+          List<Double> itemPreGstUnitPrices,
+      Model model,
       RedirectAttributes redirectAttributes) {
     try {
       Long companyId = securityContextHelper.getCompanyIdFromContext();
@@ -162,7 +166,7 @@ public class OrderController {
       }
       Order oldOrderSnapshot = createAuditSnapshot(oldOrder);
 
-      buildOrderItems(updatedOrder, itemProductIds, itemQuantities, itemUnitPrices);
+      buildOrderItems(updatedOrder, itemProductIds, itemQuantities, itemPreGstUnitPrices);
       Order savedOrder = orderService.patchOrderForCompany(id, updatedOrder, companyId);
 
       // ── audit ──
@@ -272,10 +276,10 @@ public class OrderController {
 
   /**
    * Builds OrderItem objects from form arrays and attaches them to the order. Resolves each product
-   * by ID (if provided) and syncs productName and unitPrice from the Product entity.
+   * by ID (if provided) and stores the submitted pre-GST unit price for tax-inclusive calculation.
    */
   private void buildOrderItems(Order order, List<Long> itemProductIds, List<Integer> itemQuantities,
-      List<Double> itemUnitPrices) {
+      List<Double> itemPreGstUnitPrices) {
     order.getOrderItems().clear();
 
     if (itemProductIds == null || itemProductIds.isEmpty()) {
@@ -286,8 +290,9 @@ public class OrderController {
       Long productId = itemProductIds.get(i);
       Integer qty =
           (itemQuantities != null && i < itemQuantities.size()) ? itemQuantities.get(i) : null;
-      Double unitPrice =
-          (itemUnitPrices != null && i < itemUnitPrices.size()) ? itemUnitPrices.get(i) : null;
+      Double preGstUnitPrice = (itemPreGstUnitPrices != null && i < itemPreGstUnitPrices.size())
+          ? itemPreGstUnitPrices.get(i) : null;
+      Double legacyUnitPrice = null;
 
       if (productId == null && (qty == null || qty <= 0)) {
         continue; // skip empty rows
@@ -305,14 +310,21 @@ public class OrderController {
         if (product != null) {
           item.setProduct(product);
           item.setProductName(product.getName());
-          if (unitPrice == null) {
-            unitPrice = product.getPrice();
+          if (preGstUnitPrice == null && product.getPreGstPrice() != null) {
+            preGstUnitPrice = product.getPreGstPrice().doubleValue();
+          } else if (preGstUnitPrice == null && product.getPrice() != null) {
+            legacyUnitPrice = product.getPrice();
           }
         }
       }
 
       item.setQuantity(qty);
-      item.setUnitPrice(unitPrice);
+      if (preGstUnitPrice != null) {
+        item.setPreGstUnitPrice(java.math.BigDecimal.valueOf(preGstUnitPrice));
+        item.setUnitPrice(preGstUnitPrice);
+      } else {
+        item.setUnitPrice(legacyUnitPrice);
+      }
       order.getOrderItems().add(item);
     }
   }

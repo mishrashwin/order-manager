@@ -23,6 +23,6 @@ Use the repository's actual branch name, as returned by `git branch --show-curre
 | Vendor PO redesign — Phases 0.1–8, address corrections, and paginated list presentation fix | [vendor-po-redesign.md](vendor-po-redesign.md) | [vendor-po-redesign-TESTING.md](vendor-po-redesign-TESTING.md) |
 | Vendor PO PDF formatting, dynamic columns, overflow, and unit persistence | [vendor-po-pdf-financial-formatting.md](vendor-po-pdf-financial-formatting.md) | [vendor-po-redesign-TESTING.md](vendor-po-redesign-TESTING.md) |
 | Development documentation standard (`documentation`) | [documentation.md](documentation.md) | [documentation-TESTING.md](documentation-TESTING.md) |
-| Database optimization playbook (db_optimize) | [Order_Manager_DB_Optimization_Playbook.md](Order_Manager_DB_Optimization_Playbook.md) | [db_optimize-TESTING.md](db_optimize-TESTING.md) |
+| Database optimization and order price binding (db_optimize) | [db_optimize.md](db_optimize.md), [Order_Manager_DB_Optimization_Playbook.md](Order_Manager_DB_Optimization_Playbook.md) | [db_optimize-TESTING.md](db_optimize-TESTING.md) |
 
 “Not present” identifies an absent historical testing guide; no historical records are fabricated. Add rows when branch documents are created, and keep links paired for new work.

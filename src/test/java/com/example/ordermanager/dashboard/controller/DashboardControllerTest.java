@@ -6,8 +6,9 @@ import static org.mockito.Mockito.when;
 
 import com.example.ordermanager.company.entity.Company;
 import com.example.ordermanager.company.service.CompanyService;
+import com.example.ordermanager.dashboard.dto.DashboardOrderDTO;
+import com.example.ordermanager.dashboard.dto.DashboardOrderItemDTO;
 import com.example.ordermanager.order.entity.Order;
-import com.example.ordermanager.order.entity.OrderItem;
 import com.example.ordermanager.order.entity.OrderStatus;
 import com.example.ordermanager.order.service.OrderService;
 import com.example.ordermanager.payment.service.PaymentService;
@@ -53,16 +54,18 @@ class DashboardControllerTest {
     LocalDate start = LocalDate.of(2026, 3, 1);
     LocalDate end = LocalDate.of(2026, 3, 31);
 
-    Order inRange = urgentOrder(1L, LocalDate.of(2026, 3, 10), LocalDate.of(2026, 2, 28));
-    List<Order> dashboardOrders = List.of(inRange);
+    DashboardOrderDTO inRange =
+        urgentOrder(1L, LocalDate.of(2026, 3, 10), LocalDate.of(2026, 2, 28));
+    List<DashboardOrderDTO> dashboardOrders = List.of(inRange);
 
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
     when(securityContextHelper.getUserFromContext()).thenReturn(user("ADMIN"));
     when(companyService.getCompanyById(5L)).thenReturn(Optional.of(company("ACME")));
     when(paymentService.getPaymentReminderInfo(5L))
         .thenReturn(new PaymentReminderInfo(true, 4, 2026, "April 2026", new BigDecimal("999.00")));
-    when(orderService.getOrdersByCompanyIdAndDateRange(5L, start, end)).thenReturn(dashboardOrders);
-    when(orderService.getUrgentOrdersFromOrders(dashboardOrders)).thenReturn(dashboardOrders);
+    when(orderService.getDashboardOrdersByCompanyIdAndDateRange(5L, start, end))
+        .thenReturn(dashboardOrders);
+    when(orderService.getUrgentDashboardOrders(dashboardOrders)).thenReturn(dashboardOrders);
 
     Model model = new ConcurrentModel();
     String view = dashboardController.dashboard(start.toString(), end.toString(), model);
@@ -79,7 +82,7 @@ class DashboardControllerTest {
     assertThat(urgentOrders.get(0).get("id")).isEqualTo(1L);
     assertThat(urgentOrders.get(0).get("productName")).isEqualTo("Product [2]");
     assertThat(urgentOrders.get(0).get("quantity")).isEqualTo("Product [2]");
-    verify(orderService).getUrgentOrdersFromOrders(dashboardOrders);
+    verify(orderService).getUrgentDashboardOrders(dashboardOrders);
   }
 
   /** Ensures orders on both inclusive selected-date boundaries are used for notifications. */
@@ -87,17 +90,18 @@ class DashboardControllerTest {
   void dashboard_keepsOrdersAtSelectedDateRangeBoundaries() {
     LocalDate start = LocalDate.of(2026, 3, 1);
     LocalDate end = LocalDate.of(2026, 3, 31);
-    Order onStart = urgentOrder(3L, start, LocalDate.now());
-    Order onEnd = urgentOrder(4L, end, LocalDate.now().minusDays(1));
-    List<Order> dashboardOrders = List.of(onStart, onEnd);
+    DashboardOrderDTO onStart = urgentOrder(3L, start, LocalDate.now());
+    DashboardOrderDTO onEnd = urgentOrder(4L, end, LocalDate.now().minusDays(1));
+    List<DashboardOrderDTO> dashboardOrders = List.of(onStart, onEnd);
 
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(7L);
     when(securityContextHelper.getUserFromContext()).thenReturn(user("ADMIN"));
     when(companyService.getCompanyById(7L)).thenReturn(Optional.of(company("BETA")));
     when(paymentService.getPaymentReminderInfo(7L))
         .thenReturn(new PaymentReminderInfo(false, 0, 0, null, null));
-    when(orderService.getOrdersByCompanyIdAndDateRange(7L, start, end)).thenReturn(dashboardOrders);
-    when(orderService.getUrgentOrdersFromOrders(dashboardOrders)).thenReturn(dashboardOrders);
+    when(orderService.getDashboardOrdersByCompanyIdAndDateRange(7L, start, end))
+        .thenReturn(dashboardOrders);
+    when(orderService.getUrgentDashboardOrders(dashboardOrders)).thenReturn(dashboardOrders);
 
     Model model = new ConcurrentModel();
     dashboardController.dashboard(start.toString(), end.toString(), model);
@@ -107,8 +111,8 @@ class DashboardControllerTest {
         (List<Map<String, Object>>) model.getAttribute("urgentOrders");
 
     assertThat(urgentOrders).extracting(order -> order.get("id")).containsExactly(3L, 4L);
-    verify(orderService).getOrdersByCompanyIdAndDateRange(7L, start, end);
-    verify(orderService).getUrgentOrdersFromOrders(dashboardOrders);
+    verify(orderService).getDashboardOrdersByCompanyIdAndDateRange(7L, start, end);
+    verify(orderService).getUrgentDashboardOrders(dashboardOrders);
   }
 
   /** Ensures an empty dashboard date range produces no urgent notifications. */
@@ -120,9 +124,9 @@ class DashboardControllerTest {
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(9L);
     when(securityContextHelper.getUserFromContext()).thenReturn(user("USER"));
     when(companyService.getCompanyById(9L)).thenReturn(Optional.of(company("GAMMA")));
-    when(orderService.getOrdersByCompanyIdAndDateRange(9L, defaultStart, today))
+    when(orderService.getDashboardOrdersByCompanyIdAndDateRange(9L, defaultStart, today))
         .thenReturn(List.of());
-    when(orderService.getUrgentOrdersFromOrders(List.of())).thenReturn(List.of());
+    when(orderService.getUrgentDashboardOrders(List.of())).thenReturn(List.of());
 
     Model model = new ConcurrentModel();
     dashboardController.dashboard(null, null, model);
@@ -131,7 +135,7 @@ class DashboardControllerTest {
     assertThat(reminder).isNotNull();
     assertThat(reminder.active()).isFalse();
     assertThat(model.getAttribute("urgentOrders")).isEqualTo(List.of());
-    verify(orderService).getUrgentOrdersFromOrders(List.of());
+    verify(orderService).getUrgentDashboardOrders(List.of());
   }
 
   private Company company(String name) {
@@ -146,20 +150,11 @@ class DashboardControllerTest {
     return user;
   }
 
-  private Order urgentOrder(Long id, LocalDate orderDate, LocalDate deliveryDate) {
-    Order order = new Order();
-    order.setId(id);
-    order.setOrderDate(orderDate);
-    order.setDeliveryDate(deliveryDate);
-    order.setStatus(OrderStatus.CREATED);
-    order.setCustomerName("Customer");
-    order.setProductName("Product");
-    order.setQuantity(1);
-    OrderItem item = new OrderItem();
-    item.setOrder(order);
-    item.setProductName("Product");
-    item.setQuantity(2);
-    order.getOrderItems().add(item);
+  /** Creates a dashboard DTO with a batched item summary for notification assertions. */
+  private DashboardOrderDTO urgentOrder(Long id, LocalDate orderDate, LocalDate deliveryDate) {
+    DashboardOrderDTO order = new DashboardOrderDTO(id, "Customer", "Product", 1, 100.0, null,
+        OrderStatus.CREATED, orderDate, deliveryDate, null);
+    order.setItems(List.of(new DashboardOrderItemDTO(id, "Product", 2)));
     return order;
   }
 }

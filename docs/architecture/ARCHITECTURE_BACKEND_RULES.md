@@ -178,6 +178,7 @@ Example:
 - Use indexes on DB
 - Avoid N+1 queries
 - Before adding a secondary dashboard query, check whether its records are a subset of an already loaded tenant-scoped dashboard result. When query boundaries match, derive the secondary view in memory and preserve its remaining status, cutoff, and sort rules.
+- For dashboard pages that need only a subset of order data, use a dashboard-specific scalar DTO projection rather than fetching a full `Order` graph. If cards need item summaries, fetch only item names and quantities for all selected order IDs in one tenant-bounded request path, ordered by item ID for deterministic output; avoid collection-fetch pagination and per-order queries.
 
 ## Lazy vs Eager:
 - Default → Lazy
@@ -288,6 +289,10 @@ If any guideline is violated:
 - Vendor PO calculation must validate input and calculated values against persisted numeric precision before repository writes. If a database integrity exception still occurs, handlers must show generic actionable form feedback and must not expose SQL details. The global exception fallback must never return raw exception messages or request paths to users; keep diagnostic details in server logs only.
 
 # Company Address rules
+
+## Order line price and GST binding
+- Order create/edit forms submit line base prices as `itemPreGstUnitPrices`; MVC handlers must bind that exact parameter and persist the base price with the item's product GST rate.
+- When reopening legacy order rows without a stored pre-GST price, derive the base price from the row's actual product GST percentage. If no usable GST rate exists, preserve the legacy inclusive unit price without applying tax again.
 
 - Company Address records are tenant-owned through a required `company_id`; tenant-facing reads and mutations must derive Company ID from `SecurityContextHelper` and use Company-scoped repository queries.
 - Serialize address create/default/deactivate operations by locking the owning Company row. Database partial unique indexes enforce at most one active Bill To and Ship To default per Company; application workflows must preserve exactly one of each.

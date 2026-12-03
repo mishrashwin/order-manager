@@ -1,6 +1,8 @@
 package com.example.ordermanager.order.service;
 
 import com.example.ordermanager.admin.dto.ClientOrderStatDTO;
+import com.example.ordermanager.dashboard.dto.DashboardOrderDTO;
+import com.example.ordermanager.dashboard.dto.DashboardOrderItemDTO;
 import com.example.ordermanager.client.entity.Client;
 import com.example.ordermanager.client.repository.ClientRepository;
 import com.example.ordermanager.company.entity.Company;
@@ -19,6 +21,8 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class OrderService {
@@ -47,6 +51,20 @@ public class OrderService {
   public List<Order> getOrdersByCompanyIdAndDateRange(Long companyId, LocalDate startDate,
       LocalDate endDate) {
     return orderRepository.findByCompanyIdAndOrderDateBetween(companyId, startDate, endDate);
+  }
+
+  /** Returns dashboard projections with item summaries loaded by one batched query. */
+  public List<DashboardOrderDTO> getDashboardOrdersByCompanyIdAndDateRange(Long companyId,
+      LocalDate startDate, LocalDate endDate) {
+    List<DashboardOrderDTO> orders = orderRepository
+        .findDashboardOrdersByCompanyIdAndOrderDateBetween(companyId, startDate, endDate);
+    if (orders.isEmpty())
+      return orders;
+    Map<Long, List<DashboardOrderItemDTO>> itemsByOrder = orderRepository
+        .findDashboardItemsByOrderIds(orders.stream().map(DashboardOrderDTO::getId).toList())
+        .stream().collect(Collectors.groupingBy(DashboardOrderItemDTO::getOrderId));
+    orders.forEach(order -> order.setItems(itemsByOrder.get(order.getId())));
+    return orders;
   }
 
   /**
@@ -357,5 +375,17 @@ public class OrderService {
         .filter(order -> !order.getStatus().isFinal()).sorted(Comparator
             .comparing(Order::getDeliveryDate, Comparator.nullsLast(Comparator.naturalOrder())))
         .toList();
+  }
+
+  /**
+   * Filters dashboard projections for urgent notices, preserving cutoff, status, and sort rules.
+   */
+  public List<DashboardOrderDTO> getUrgentDashboardOrders(List<DashboardOrderDTO> orders) {
+    LocalDate sevenDaysFromNow = LocalDate.now().plusDays(7);
+    return orders.stream()
+        .filter(order -> order.getDeliveryDate() != null
+            && !order.getDeliveryDate().isAfter(sevenDaysFromNow))
+        .filter(order -> !order.getStatus().isFinal())
+        .sorted(java.util.Comparator.comparing(DashboardOrderDTO::getDeliveryDate)).toList();
   }
 }
