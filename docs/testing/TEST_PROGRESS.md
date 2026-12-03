@@ -742,3 +742,7 @@ Notes
 # 2026-11-24 — Tenant-wide Vendor PO search
 - Search now runs server-side across all current POs in the authenticated Company before pagination and matches PO number, vendor, or product.
 - Added service tests for normalized search delegation and blank-search fallback. Automated tests and manual browser QA were not run.
+
+# 2026-12-04 — Order line GST price binding
+- Corrected MVC form binding for submitted pre-GST unit prices and made legacy edit reconstruction use the selected Product GST percentage.
+- Focused automated tests and authenticated browser validation: Not run in this turn. Manual scenarios are documented in docs/branches/db_optimize-TESTING.md.

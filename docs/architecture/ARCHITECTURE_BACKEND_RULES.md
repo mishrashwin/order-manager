@@ -290,6 +290,10 @@ If any guideline is violated:
 
 # Company Address rules
 
+## Order line price and GST binding
+- Order create/edit forms submit line base prices as `itemPreGstUnitPrices`; MVC handlers must bind that exact parameter and persist the base price with the item's product GST rate.
+- When reopening legacy order rows without a stored pre-GST price, derive the base price from the row's actual product GST percentage. If no usable GST rate exists, preserve the legacy inclusive unit price without applying tax again.
+
 - Company Address records are tenant-owned through a required `company_id`; tenant-facing reads and mutations must derive Company ID from `SecurityContextHelper` and use Company-scoped repository queries.
 - Serialize address create/default/deactivate operations by locking the owning Company row. Database partial unique indexes enforce at most one active Bill To and Ship To default per Company; application workflows must preserve exactly one of each.
 - Keep legacy Company address/GSTIN/state columns intact and do not synchronize later Company profile edits into existing Company Address records.

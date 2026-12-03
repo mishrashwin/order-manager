@@ -1,7 +1,7 @@
 # Branch Testing Guide: `db_optimize`
 
 ## Feature overview and testing objective
-Validate the Vendor PO list query and company binary asset loading optimizations while preserving tenant boundaries, PO revisions, financial snapshots, and PDF output.
+Validate database optimizations and the order line price binding correction. Preserve tenant boundaries, order line GST-inclusive totals across create/list/edit, Vendor PO revisions, financial snapshots, and PDF output.
 
 ## Preconditions and test environment
 - **Application/build:** Run focused tests from the `db_optimize` branch with Java 17 and Maven.
@@ -111,3 +111,12 @@ Verify the dashboard retains the current card, modal, search, and urgent-notice 
 | Runtime SQL / Neon transfer | Not run | Codex / 2026-12-02 | Runtime SQL/transfer not yet captured |
 
 **Overall status:** Pass for focused automated validation; production SQL and transfer were not measured.
+
+## Order item price create/edit regression
+
+### Scenarios
+- Select a product with a base price of ₹10.00 and GST 5%, quantity 1. Confirm the form calculates ₹10.50 (₹0.50 tax at 5%), submits `itemPreGstUnitPrices`, and the saved total remains ₹10.50 in the order list and edit form.
+- Save and reopen an item with a legacy inclusive unit price and no stored pre-GST price. Confirm its base price is derived using that product's GST rate, not a hard-coded 18%.
+- Repeat with a zero or missing GST rate and confirm the legacy unit price is not taxed again.
+
+**Execution:** Not run in this turn. Automated tests and authenticated browser verification remain outstanding.
