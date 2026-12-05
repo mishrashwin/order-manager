@@ -296,6 +296,9 @@ If any guideline is violated:
 - Resolve submitted Product IDs through `findByIdAndCompany_Id` using the authenticated Company ID. Reject missing or foreign Products before saving; never use an unscoped Product lookup in tenant order binding.
 - OrderItem does not snapshot historical GST percentage. Legacy reconstruction uses the current Product GST rate, so a catalog rate change can change the reconstructed base price and recalculated total.
 
+## Dashboard shared company name
+- `GlobalModelAttributes` provides `companyName` to MVC views from the authenticated User's Company. DashboardController and other controllers must not repeat a Company lookup solely to set this shared display attribute; keep Company reads needed for other operations.
+
 - Company Address records are tenant-owned through a required `company_id`; tenant-facing reads and mutations must derive Company ID from `SecurityContextHelper` and use Company-scoped repository queries.
 - Serialize address create/default/deactivate operations by locking the owning Company row. Database partial unique indexes enforce at most one active Bill To and Ship To default per Company; application workflows must preserve exactly one of each.
 - Keep legacy Company address/GSTIN/state columns intact and do not synchronize later Company profile edits into existing Company Address records.

@@ -26,3 +26,17 @@ Run `mvn "-Dtest=OrderControllerTest,OrderServiceTest,OrderFormTemplateTest" tes
 | `git diff --check` | Pass (2026-12-05) | No whitespace errors; Git emitted only CRLF normalization warnings, including on pre-existing user changes. |
 
 **Overall:** Pass for focused automated tests. The exact command without a local-repository override still fails before compilation because Maven defaults to unwritable `C:\.m2\repository` in this environment.
+
+## Phase 3.3 — Dashboard shared company name
+
+### Scenarios
+- Verify DashboardController does not set `companyName` or call CompanyService for the navbar-only label.
+- Verify `GlobalModelAttributes` still populates `companyName` from the authenticated User's Company.
+- Verify the dashboard includes the shared navbar fragment and that fragment renders `companyName`.
+- Verify tenant-scoped dashboard orders, current user/payment reminder behavior, urgent notices, and date defaults remain covered.
+
+### Results
+- Focused command: `mvn "-Dmaven.repo.local=C:\Users\mishr\.m2\repository" "-Dtest=DashboardControllerTest,GlobalModelAttributesTest" test` — Pass, 6 tests, 0 failures, 0 errors, 0 skipped.
+- Source-level query evidence: one explicit CompanyService lookup (delegating to `CompanyRepository.findById`) was removed from DashboardController. Order/payment tenant scoping remains.
+- Runtime SQL/query-count capture and Neon transfer measurement: Not performed.
+- `git diff --check`: Pass; no whitespace errors. Git printed only the line-ending normalization warning for the pre-existing local `application-dev.properties` change.

@@ -29,3 +29,13 @@ Included: Company-scoped Product lookup, rejection of missing/foreign Products, 
 - Updated backend, tenant, and testing rules, controller/service test matrix, test progress, and paired testing guide.
 - No commit or PR; explicitly not requested.
 - Outcome: 53 focused tests passed with 0 failures, 0 errors, and 0 skipped. The default Maven repository path is unwritable; see [`db_optimize_3.1-TESTING.md`](db_optimize_3.1-TESTING.md) for the successful cache override.
+
+## Phase 3.3 intent
+- Remove the dashboard-only CompanyService lookup/model assignment for `companyName` after verifying the controller advice and shared navbar provide the same value.
+- Preserve Company-scoped order/payment operations and authenticated context checks. No schema, migration, configuration, or README changes are planned.
+- Update focused dashboard tests, architecture guidance, test matrix/progress, and this branch's paired guide with actual results.
+
+## Phase 3.3 outcome
+- Removed the CompanyService dependency and the controller-only company-name query/model assignment. DashboardController still derives Company ID from the authenticated context for tenant order and payment operations.
+- `GlobalModelAttributesTest` verifies companyName comes from the authenticated User's Company; focused dashboard tests verify the controller does not override it and the template includes the shared navbar that consumes it.
+- Focused tests passed: 6 tests, 0 failures/errors/skips. Source-level evidence: one explicit `CompanyService.getCompanyById` / `CompanyRepository.findById` call removed. Runtime SQL/query count and Neon transfer were not measured.

@@ -188,6 +188,17 @@ Append one entry per completed optimization:
 - **Risks or follow-up:** The previous item collection declared no ordering, so exact historical item-summary ordering is unspecified. The optimized summary now deterministically uses ascending `OrderItem.id`; tests cover IDs inserted out of order and legacy fallback when no item rows exist.
 - **Commit:** Not committed (explicitly deferred).
 
+### 2026-12-05 — Phase 3.3 remove redundant Dashboard Company lookup
+- **Problem confirmed:** DashboardController loaded Company by authenticated Company ID only to set `companyName`; `GlobalModelAttributes` already loads the authenticated User's EAGER Company and supplies the same display value to every MVC view. `dashboard.html` includes `fragments/unified-navbar`, which renders `${companyName}`.
+- **Change made:** Removed only DashboardController's CompanyService dependency, name lookup, and model assignment. Kept the authenticated Company ID for the dashboard order query and payment reminder service, and kept the current-user lookup for role checks.
+- **Files changed:** `DashboardController.java`, `DashboardControllerTest.java`, architecture overview/backend rules, dashboard test matrix/progress, paired branch guide, and this playbook.
+- **README impact:** None; this only removes a duplicate internal read and preserves existing rendering.
+- **Tests run and results:** `mvn "-Dmaven.repo.local=C:\Users\mishr\.m2\repository" "-Dtest=DashboardControllerTest,GlobalModelAttributesTest" test` — Pass, 6 tests, 0 failures/errors/skips.
+- **Before/after query evidence:** Source inspection confirms the controller previously called `CompanyService.getCompanyById`, which delegates to `CompanyRepository.findById`; that explicit lookup is removed. Tenant-scoped order and payment operations remain. No runtime SQL capture was performed, so one fewer repository call is confirmed at source level; actual SQL/query-count reduction is not runtime-measured.
+- **Neon transfer comparison (period):** Not measured; no production database was accessed.
+- **Risks or follow-up:** Global company-name behavior is covered by `GlobalModelAttributesTest`; template wiring confirms dashboard includes the shared navbar fragment. The existing global advice still performs its authenticated-user resolution.
+- **Commit:** Not committed (explicitly deferred).
+
 ### [Date] — [Area]
 - **Problem confirmed:**
 - **Evidence/baseline:**

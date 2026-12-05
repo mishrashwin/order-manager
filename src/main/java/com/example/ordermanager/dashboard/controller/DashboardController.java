@@ -1,9 +1,7 @@
 package com.example.ordermanager.dashboard.controller;
 
-import com.example.ordermanager.company.entity.Company;
 import com.example.ordermanager.dashboard.dto.DashboardOrderDTO;
 import com.example.ordermanager.order.entity.OrderStatus;
-import com.example.ordermanager.company.service.CompanyService;
 import com.example.ordermanager.order.service.OrderService;
 import com.example.ordermanager.payment.service.PaymentService;
 import com.example.ordermanager.payment.service.PaymentService.PaymentReminderInfo;
@@ -23,14 +21,13 @@ import java.util.Map;
 public class DashboardController {
 
   private final OrderService orderService;
-  private final CompanyService companyService;
   private final PaymentService paymentService;
   private final SecurityContextHelper securityContextHelper;
 
-  public DashboardController(OrderService orderService, CompanyService companyService,
-      PaymentService paymentService, SecurityContextHelper securityContextHelper) {
+  /** Wires tenant-scoped dashboard data and authenticated-user services. */
+  public DashboardController(OrderService orderService, PaymentService paymentService,
+      SecurityContextHelper securityContextHelper) {
     this.orderService = orderService;
-    this.companyService = companyService;
     this.paymentService = paymentService;
     this.securityContextHelper = securityContextHelper;
   }
@@ -43,16 +40,12 @@ public class DashboardController {
       @RequestParam(required = false) String endDate, Model model) {
     Long companyId = securityContextHelper.getCompanyIdFromContext();
 
-    String companyName =
-        companyService.getCompanyById(companyId).map(Company::getName).orElse("Order Dashboard");
-
     LocalDate start =
         startDate != null ? LocalDate.parse(startDate) : LocalDate.now().minusMonths(1);
     LocalDate end = endDate != null ? LocalDate.parse(endDate) : LocalDate.now();
 
     List<OrderStatus> statuses = Arrays.asList(OrderStatus.values());
     model.addAttribute("statuses", statuses);
-    model.addAttribute("companyName", companyName);
     model.addAttribute("startDate", start);
     model.addAttribute("endDate", end);
 
