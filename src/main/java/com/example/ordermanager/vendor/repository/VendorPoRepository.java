@@ -2,6 +2,8 @@ package com.example.ordermanager.vendor.repository;
 
 import com.example.ordermanager.vendor.entity.VendorPo;
 import com.example.ordermanager.vendor.entity.VendorPoStatus;
+import com.example.ordermanager.vendor.dto.VendorPoListRow;
+import com.example.ordermanager.vendor.dto.VendorPoProductSummaryRow;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -62,6 +64,46 @@ public interface VendorPoRepository extends JpaRepository<VendorPo, Long> {
       + "order by po.poNumber desc")
   Page<VendorPo> searchCurrentRevisionsByCompanyAndText(@Param("companyId") Long companyId,
       @Param("search") String search, Pageable pageable);
+
+  /** Pages scalar fields required by the PO list without fetching entities or collections. */
+  @Query(
+      value = "select new com.example.ordermanager.vendor.dto.VendorPoListRow(po.id, po.poNumber, "
+          + "po.vendorName, po.deliveryDate, po.totalAmount, po.status, po.createdBy, owner.username) "
+          + "from VendorPo po left join po.orderOwner owner where po.company.id = :companyId "
+          + "and po.currentRevision = true order by po.poNumber desc",
+      countQuery = "select count(po.id) from VendorPo po where po.company.id = :companyId "
+          + "and po.currentRevision = true")
+  Page<VendorPoListRow> findCurrentRevisionListRowsByCompany(@Param("companyId") Long companyId,
+      Pageable pageable);
+
+  /**
+   * Searches tenant-owned current revisions using list fields and product-name existence checks.
+   */
+  @Query(
+      value = "select new com.example.ordermanager.vendor.dto.VendorPoListRow(po.id, po.poNumber, "
+          + "po.vendorName, po.deliveryDate, po.totalAmount, po.status, po.createdBy, owner.username) "
+          + "from VendorPo po left join po.vendor vendor left join po.orderOwner owner "
+          + "where po.company.id = :companyId and po.currentRevision = true and ("
+          + "lower(coalesce(po.poNumber, '')) like concat('%', :search, '%') or "
+          + "lower(coalesce(po.vendorName, '')) like concat('%', :search, '%') or "
+          + "lower(coalesce(vendor.companyName, '')) like concat('%', :search, '%') or "
+          + "exists (select item.id from VendorPoItem item where item.vendorPo = po and "
+          + "lower(coalesce(item.productName, '')) like concat('%', :search, '%')))",
+      countQuery = "select count(po.id) from VendorPo po left join po.vendor vendor "
+          + "where po.company.id = :companyId and po.currentRevision = true and ("
+          + "lower(coalesce(po.poNumber, '')) like concat('%', :search, '%') or "
+          + "lower(coalesce(po.vendorName, '')) like concat('%', :search, '%') or "
+          + "lower(coalesce(vendor.companyName, '')) like concat('%', :search, '%') or "
+          + "exists (select item.id from VendorPoItem item where item.vendorPo = po and "
+          + "lower(coalesce(item.productName, '')) like concat('%', :search, '%')))")
+  Page<VendorPoListRow> searchCurrentRevisionListRowsByCompanyAndText(
+      @Param("companyId") Long companyId, @Param("search") String search, Pageable pageable);
+
+  /** Fetches product names and quantities for only the POs on the requested list page. */
+  @Query("select new com.example.ordermanager.vendor.dto.VendorPoProductSummaryRow(item.vendorPo.id, "
+      + "item.productName, item.quantity) from VendorPoItem item "
+      + "where item.vendorPo.id in :poIds order by item.vendorPo.id, item.id")
+  List<VendorPoProductSummaryRow> findProductSummaryRowsByPoIds(@Param("poIds") List<Long> poIds);
 
   long countByCompany_Id(Long companyId);
 

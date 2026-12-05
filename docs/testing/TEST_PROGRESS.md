@@ -13,6 +13,17 @@
 
 # Test Progress Log
 
+## Dashboard lightweight DTO projection (2026-12-02)
+- Added H2 PostgreSQL-mode repository coverage for tenant/date projection boundaries and item batch projection. Generated SQL shows only projected order/client columns and item order ID/name/quantity, with item rows ordered by ID even when inserted out of order. Item IDs are not selected into the production DTO.
+- Added service coverage for one batch call across IDs, no batch call for empty ranges, legacy summary fallback when item rows are empty, paired item summaries, and urgent DTO cutoff/status/order rules; controller tests preserve the model payload contract.
+- Focused tests: `mvn "-Dtest=DashboardOrderProjectionRepositoryTest,DashboardControllerTest,OrderServiceTest" test` — Pass, 31 tests, 0 failures/errors.
+- H2 SQL shape was runtime verified; actual PostgreSQL/Neon SQL and transfer were not measured.
+
+## Dashboard urgent query elimination (2026-12-02)
+- Derived urgent notifications from the existing Company-scoped inclusive order-date range list, eliminating the second Company-scoped urgent-order fetch. Retained the inclusive delivery cutoff (`today + 7`), no lower delivery bound, final-status exclusions, and ascending delivery-date order.
+- Focused tests: `mvn "-Dtest=DashboardControllerTest,OrderServiceTest" test` — 26 passed, 0 failures/errors.
+- Runtime SQL after-change capture was not performed; local dashboard requests redirect to login without an authenticated tenant session. Expected request SQL removes the former urgent-order select; production/Neon was not accessed.
+
 ## Vendor PO number sequence (2026-11-26)
 - Replaced count-based numbering with a transaction-bound PostgreSQL atomic counter keyed by Company and current prefix. V39 seeds the highest suffix, including revisions; allocator uses literal prefix matching and validates a numeric suffix.
 - Added PostgreSQL coverage for seed values (Company 2/APL=1, 4/LE=13, 6/LIPL=5), existing counters, missing counters, literal prefixes, revision rows, transaction rollback, and 48 concurrent allocations checked against the complete 15–62 range. The test makes 55 allocator calls: 54 committed and 1 rolled back.
@@ -731,3 +742,7 @@ Notes
 # 2026-11-24 — Tenant-wide Vendor PO search
 - Search now runs server-side across all current POs in the authenticated Company before pagination and matches PO number, vendor, or product.
 - Added service tests for normalized search delegation and blank-search fallback. Automated tests and manual browser QA were not run.
+
+# 2026-12-04 — Order line GST price binding
+- Corrected MVC form binding for submitted pre-GST unit prices and made legacy edit reconstruction use the selected Product GST percentage.
+- Focused automated tests and authenticated browser validation: Not run in this turn. Manual scenarios are documented in docs/branches/db_optimize-TESTING.md.

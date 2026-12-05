@@ -6,8 +6,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 
 import com.example.ordermanager.admin.dto.ClientOrderStatDTO;
+import com.example.ordermanager.dashboard.dto.DashboardOrderDTO;
+import com.example.ordermanager.dashboard.dto.DashboardOrderItemDTO;
 import com.example.ordermanager.client.entity.Client;
 import com.example.ordermanager.client.repository.ClientRepository;
 import com.example.ordermanager.company.entity.Company;
@@ -51,6 +55,112 @@ class OrderServiceTest {
     orderService = new OrderService(orderRepository, clientRepository, companyService, helper);
   }
 
+  /** Preserves inclusive delivery cutoff, overdue ordering, and final-status exclusions. */
+  @Test
+  void getUrgentOrdersFromOrders_filtersCutoffAndFinalStatuses() {
+    LocalDate cutoff = LocalDate.now().plusDays(7);
+    Order overdue = urgentOrder(1L, LocalDate.now().minusDays(1), OrderStatus.CREATED);
+    Order onCutoff = urgentOrder(2L, cutoff, OrderStatus.DISPATCHED);
+    Order afterCutoff = urgentOrder(3L, cutoff.plusDays(1), OrderStatus.CREATED);
+    Order withoutDeliveryDate = urgentOrder(4L, null, OrderStatus.CREATED);
+    List<Order> orders =
+        new java.util.ArrayList<>(List.of(onCutoff, afterCutoff, overdue, withoutDeliveryDate));
+    long id = 5L;
+    for (OrderStatus status : OrderStatus.values()) {
+      if (status.isFinal()) {
+        orders.add(urgentOrder(id++, cutoff, status));
+      }
+    }
+
+    List<Order> result = orderService.getUrgentOrdersFromOrders(orders);
+
+    assertThat(result).extracting(Order::getId).containsExactly(1L, 2L);
+  }
+
+  /** Returns no urgent notices when the selected date-range dashboard list is empty. */
+  @Test
+  void getUrgentOrdersFromOrders_emptyInputReturnsEmpty() {
+    assertThat(orderService.getUrgentOrdersFromOrders(List.of())).isEmpty();
+  }
+
+  /** Verifies dashboard item details are fetched once for all projected order IDs. */
+  @Test
+  void getDashboardOrdersByCompanyIdAndDateRange_batchesItemSummaries() {
+    DashboardOrderDTO first = dashboardOrder(11L);
+    DashboardOrderDTO second = dashboardOrder(12L);
+    when(orderRepository.findDashboardOrdersByCompanyIdAndOrderDateBetween(5L, START, END))
+        .thenReturn(List.of(first, second));
+    when(orderRepository.findDashboardItemsByOrderIds(List.of(11L, 12L))).thenReturn(List.of(
+        new DashboardOrderItemDTO(11L, " Alpha ", 2), new DashboardOrderItemDTO(11L, "Beta", null),
+        new DashboardOrderItemDTO(12L, "Gamma", 5)));
+
+    List<DashboardOrderDTO> result =
+        orderService.getDashboardOrdersByCompanyIdAndDateRange(5L, START, END);
+
+    assertThat(result).containsExactly(first, second);
+    assertThat(first.getDisplayProductSummary()).isEqualTo("Alpha [2], Beta");
+    assertThat(first.getDisplayQuantitySummary()).isEqualTo("Alpha [2], Beta");
+    assertThat(second.getDisplayProductSummary()).isEqualTo("Gamma [5]");
+    verify(orderRepository).findDashboardOrdersByCompanyIdAndOrderDateBetween(5L, START, END);
+    verify(orderRepository).findDashboardItemsByOrderIds(List.of(11L, 12L));
+  }
+
+  /** Avoids an item query when the tenant date range contains no orders. */
+  @Test
+  void getDashboardOrdersByCompanyIdAndDateRange_emptyOrdersSkipsBatchQuery() {
+    when(orderRepository.findDashboardOrdersByCompanyIdAndOrderDateBetween(5L, START, END))
+        .thenReturn(List.of());
+
+    assertThat(orderService.getDashboardOrdersByCompanyIdAndDateRange(5L, START, END)).isEmpty();
+
+    verify(orderRepository, never()).findDashboardItemsByOrderIds(any());
+  }
+
+  /** Uses legacy product and quantity values when the batch has no item rows for an order. */
+  @Test
+  void getDashboardOrdersByCompanyIdAndDateRange_emptyItemRowsUseLegacySummary() {
+    DashboardOrderDTO order = dashboardOrder(13L);
+    when(orderRepository.findDashboardOrdersByCompanyIdAndOrderDateBetween(5L, START, END))
+        .thenReturn(List.of(order));
+    when(orderRepository.findDashboardItemsByOrderIds(List.of(13L))).thenReturn(List.of());
+
+    orderService.getDashboardOrdersByCompanyIdAndDateRange(5L, START, END);
+
+    assertThat(order.getDisplayProductSummary()).isEqualTo("Legacy [1]");
+    assertThat(order.getDisplayQuantitySummary()).isEqualTo("1");
+  }
+
+  /** Preserves the seven-day inclusive cutoff, overdue inclusion, and final-status exclusion. */
+  @Test
+  void getUrgentDashboardOrders_preservesEligibilityAndOrdering() {
+    LocalDate cutoff = LocalDate.now().plusDays(7);
+    DashboardOrderDTO tomorrow =
+        dashboardOrderWithDelivery(2L, LocalDate.now().plusDays(1), OrderStatus.CREATED);
+    DashboardOrderDTO overdue =
+        dashboardOrderWithDelivery(1L, LocalDate.now().minusDays(1), OrderStatus.DISPATCHED);
+    DashboardOrderDTO onCutoff = dashboardOrderWithDelivery(3L, cutoff, OrderStatus.CREATED);
+    DashboardOrderDTO outside =
+        dashboardOrderWithDelivery(4L, cutoff.plusDays(1), OrderStatus.CREATED);
+    DashboardOrderDTO noDate = dashboardOrderWithDelivery(5L, null, OrderStatus.CREATED);
+    DashboardOrderDTO finalOrder = dashboardOrderWithDelivery(6L, cutoff, OrderStatus.COMPLETED);
+
+    assertThat(orderService.getUrgentDashboardOrders(
+        List.of(tomorrow, outside, noDate, finalOrder, onCutoff, overdue)))
+        .extracting(DashboardOrderDTO::getId).containsExactly(1L, 2L, 3L);
+  }
+
+  /** Creates a minimally populated dashboard order for batch summary tests. */
+  private DashboardOrderDTO dashboardOrder(Long id) {
+    return dashboardOrderWithDelivery(id, LocalDate.now(), OrderStatus.CREATED);
+  }
+
+  /** Creates a dashboard order fixture with a chosen delivery date and status. */
+  private DashboardOrderDTO dashboardOrderWithDelivery(Long id, LocalDate deliveryDate,
+      OrderStatus status) {
+    return new DashboardOrderDTO(id, "Client", "Legacy", 1, 10.0, null, status, START, deliveryDate,
+        null);
+  }
+
   // ── helpers ──────────────────────────────────────────────────────────────────
 
   private Client client(Long id, String name) {
@@ -67,6 +177,15 @@ class OrderServiceTest {
     o.setTotalAmount(amount);
     o.setOrderDate(LocalDate.of(2025, 1, 10));
     return o;
+  }
+
+  /** Creates an order fixture for urgent-notification date and status rules. */
+  private Order urgentOrder(Long id, LocalDate deliveryDate, OrderStatus status) {
+    Order order = new Order();
+    order.setId(id);
+    order.setDeliveryDate(deliveryDate);
+    order.setStatus(status);
+    return order;
   }
 
   // ── getClientOrderStats ───────────────────────────────────────────────────────

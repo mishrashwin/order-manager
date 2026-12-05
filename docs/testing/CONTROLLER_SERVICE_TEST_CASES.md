@@ -9,6 +9,15 @@
 - VPO-TNC-01 POST `/vendor/pos/terms-conditions` with `termsConditionsEnabled=true` saves the terms and enabled state
 - VPO-TNC-02 POST without `termsConditionsEnabled` succeeds and persists disabled state (safe missing-parameter behavior)
 - VPO-TNC-03 POST with `termsConditionsEnabled=false` preserves disabled state and reloads it as false
+
+# Dashboard urgent notifications
+
+| ID | Scenario | Coverage |
+|---|---|---|
+| DASH-01 | Build urgent notifications from the tenant-scoped inclusive date-range dashboard order list without a second urgent-order repository query | `DashboardControllerTest.dashboard_derivesUrgentNoticesFromDateFilteredOrders`, `OrderServiceTest.getUrgentOrdersFromOrders_filtersCutoffAndFinalStatuses` |
+| DASH-02 | Retain orders at selected date-range boundaries and delivery dates through the inclusive seven-day cutoff; exclude later delivery dates, null delivery dates, and all final statuses; handle empty results | `DashboardControllerTest.dashboard_keepsOrdersAtSelectedDateRangeBoundaries`, `DashboardControllerTest.dashboard_emptyDateRange_hasNoUrgentNotifications`, `OrderServiceTest.getUrgentOrdersFromOrders_filtersCutoffAndFinalStatuses`, `OrderServiceTest.getUrgentOrdersFromOrders_emptyInputReturnsEmpty` |
+| DASH-03 | Load only dashboard scalar fields and batch item names/quantities for returned tenant/date IDs; skip batch query for empty date ranges | `OrderServiceTest.getDashboardOrdersByCompanyIdAndDateRange_batchesItemSummaries`, `OrderServiceTest.getDashboardOrdersByCompanyIdAndDateRange_emptyOrdersSkipsBatchQuery` |
+| DASH-04 | Preserve urgent eligibility, inclusive cutoff, final-status exclusion, and ascending delivery order on dashboard DTOs | `OrderServiceTest.getUrgentDashboardOrders_preservesEligibilityAndOrdering` |
 # Vendor Bulk Upload Parsing
 
 | ID | Scenario | Coverage |

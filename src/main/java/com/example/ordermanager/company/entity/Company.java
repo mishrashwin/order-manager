@@ -75,17 +75,17 @@ public class Company {
   private List<CompanyAddress> addresses = new ArrayList<>();
 
   // LOGO
-  @Column(name = "logo_data", columnDefinition = "BYTEA")
+  @Transient
   private byte[] logoData;
 
-  @Column(name = "logo_content_type", length = 100)
+  @Transient
   private String logoContentType;
 
   // SIGNATURE
-  @Column(name = "signature_data", columnDefinition = "BYTEA")
+  @Transient
   private byte[] signatureData;
 
-  @Column(name = "signature_content_type", length = 100)
+  @Transient
   private String signatureContentType;
 
   // VENDOR PO TERMS & CONDITIONS

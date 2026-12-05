@@ -1,6 +1,8 @@
 package com.example.ordermanager.order.service;
 
 import com.example.ordermanager.admin.dto.ClientOrderStatDTO;
+import com.example.ordermanager.dashboard.dto.DashboardOrderDTO;
+import com.example.ordermanager.dashboard.dto.DashboardOrderItemDTO;
 import com.example.ordermanager.client.entity.Client;
 import com.example.ordermanager.client.repository.ClientRepository;
 import com.example.ordermanager.company.entity.Company;
@@ -17,7 +19,10 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class OrderService {
@@ -46,6 +51,20 @@ public class OrderService {
   public List<Order> getOrdersByCompanyIdAndDateRange(Long companyId, LocalDate startDate,
       LocalDate endDate) {
     return orderRepository.findByCompanyIdAndOrderDateBetween(companyId, startDate, endDate);
+  }
+
+  /** Returns dashboard projections with item summaries loaded by one batched query. */
+  public List<DashboardOrderDTO> getDashboardOrdersByCompanyIdAndDateRange(Long companyId,
+      LocalDate startDate, LocalDate endDate) {
+    List<DashboardOrderDTO> orders = orderRepository
+        .findDashboardOrdersByCompanyIdAndOrderDateBetween(companyId, startDate, endDate);
+    if (orders.isEmpty())
+      return orders;
+    Map<Long, List<DashboardOrderItemDTO>> itemsByOrder = orderRepository
+        .findDashboardItemsByOrderIds(orders.stream().map(DashboardOrderDTO::getId).toList())
+        .stream().collect(Collectors.groupingBy(DashboardOrderItemDTO::getOrderId));
+    orders.forEach(order -> order.setItems(itemsByOrder.get(order.getId())));
+    return orders;
   }
 
   /**
@@ -345,29 +364,28 @@ public class OrderService {
   }
 
   /**
-   * TENANT-AWARE: Get urgent orders for a company (non-final status + delivery date either in the
-   * next 7 days OR already past due). Overdue orders continue to appear until delivered or their
-   * status becomes final. Used for dashboard flash notifications.
-   *
-   * @param companyId Company ID
-   * @return List of urgent orders sorted by delivery date ascending (overdue first)
+   * Filters the already tenant-scoped dashboard orders for urgent notices without another query.
    */
-  public List<Order> getUrgentOrdersByCompanyId(Long companyId) {
+  public List<Order> getUrgentOrdersFromOrders(List<Order> orders) {
     LocalDate sevenDaysFromNow = LocalDate.now().plusDays(7);
 
-    return orderRepository.findByCompanyIdAndDeliveryDateLessThanEqual(companyId, sevenDaysFromNow)
-        .stream().filter(order -> !order.getStatus().isFinal()) // Exclude final status orders
-                                                                // (DELIVERED, COMPLETED, RETURNED,
-                                                                // CANCELLED, PENDING_PAYMENT)
-        .sorted((o1, o2) -> {
-          // Sort by delivery date ascending (overdue first, then nearest upcoming)
-          if (o1.getDeliveryDate() == null && o2.getDeliveryDate() == null)
-            return 0;
-          if (o1.getDeliveryDate() == null)
-            return 1;
-          if (o2.getDeliveryDate() == null)
-            return -1;
-          return o1.getDeliveryDate().compareTo(o2.getDeliveryDate());
-        }).toList();
+    return orders.stream()
+        .filter(order -> order.getDeliveryDate() != null
+            && !order.getDeliveryDate().isAfter(sevenDaysFromNow))
+        .filter(order -> !order.getStatus().isFinal()).sorted(Comparator
+            .comparing(Order::getDeliveryDate, Comparator.nullsLast(Comparator.naturalOrder())))
+        .toList();
+  }
+
+  /**
+   * Filters dashboard projections for urgent notices, preserving cutoff, status, and sort rules.
+   */
+  public List<DashboardOrderDTO> getUrgentDashboardOrders(List<DashboardOrderDTO> orders) {
+    LocalDate sevenDaysFromNow = LocalDate.now().plusDays(7);
+    return orders.stream()
+        .filter(order -> order.getDeliveryDate() != null
+            && !order.getDeliveryDate().isAfter(sevenDaysFromNow))
+        .filter(order -> !order.getStatus().isFinal())
+        .sorted(java.util.Comparator.comparing(DashboardOrderDTO::getDeliveryDate)).toList();
   }
 }
