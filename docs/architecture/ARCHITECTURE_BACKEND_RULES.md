@@ -293,6 +293,8 @@ If any guideline is violated:
 ## Order line price and GST binding
 - Order create/edit forms submit line base prices as `itemPreGstUnitPrices`; MVC handlers must bind that exact parameter and persist the base price with the item's product GST rate.
 - When reopening legacy order rows without a stored pre-GST price, derive the base price from the row's actual product GST percentage. If no usable GST rate exists, preserve the legacy inclusive unit price without applying tax again.
+- Resolve submitted Product IDs through `findByIdAndCompany_Id` using the authenticated Company ID. Reject missing or foreign Products before saving; never use an unscoped Product lookup in tenant order binding.
+- OrderItem does not snapshot historical GST percentage. Legacy reconstruction uses the current Product GST rate, so a catalog rate change can change the reconstructed base price and recalculated total.
 
 - Company Address records are tenant-owned through a required `company_id`; tenant-facing reads and mutations must derive Company ID from `SecurityContextHelper` and use Company-scoped repository queries.
 - Serialize address create/default/deactivate operations by locking the owning Company row. Database partial unique indexes enforce at most one active Bill To and Ship To default per Company; application workflows must preserve exactly one of each.

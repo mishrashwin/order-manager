@@ -115,3 +115,8 @@
 # Vendor PO tenant-wide search
 - Verify search is sent to the server from the persistent Vendor page and returns matches across all current PO pages before paging, including matches by PO number, vendor name, or product name.
 - Verify the query is restricted to the authenticated Company, excludes superseded revisions, retains the term while paging, and blank/cleared search restores all current tenant POs.
+# Order create/edit Product price binding
+- Create with a 5% GST Product and submitted pre-GST line price; verify the saved line retains the submitted base price and order total is inclusive of 5% GST.
+- Edit with a submitted base price; verify the update uses the form value and derives its total using the selected Product's current GST.
+- Reject forged Product IDs from another Company through the authenticated Company-scoped lookup; verify no order save occurs.
+- Cover zero/missing GST and legacy rows without `pre_gst_unit_price`. Legacy reconstruction uses current Product GST, so changing the Product rate can change the displayed base price; OrderItem does not snapshot historical GST percentage.

@@ -309,6 +309,10 @@ Before merge:
 
 ---
 
+## Order item Product and GST price binding
+- Cover create and edit with submitted pre-GST prices, tenant-scoped Product resolution, and GST-inclusive totals.
+- Cover zero/missing GST and legacy edit reconstruction. State explicitly that a changed current Product GST rate changes legacy base-price reconstruction where OrderItem has no historical rate snapshot.
+
 # FINAL RULE
 
 This document is enforceable.

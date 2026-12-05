@@ -11,13 +11,16 @@ import static org.mockito.Mockito.when;
 import com.example.ordermanager.client.entity.Client;
 import com.example.ordermanager.client.service.ClientService;
 import com.example.ordermanager.order.entity.Order;
+import com.example.ordermanager.order.entity.OrderItem;
 import com.example.ordermanager.order.entity.OrderStatus;
 import com.example.ordermanager.order.service.OrderActivityService;
 import com.example.ordermanager.order.service.OrderService;
+import com.example.ordermanager.product.entity.Product;
 import com.example.ordermanager.product.service.ProductService;
 import com.example.ordermanager.user.entity.User;
 import com.example.ordermanager.utils.PasswordVerificationService;
 import com.example.ordermanager.utils.SecurityContextHelper;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
@@ -123,6 +126,90 @@ class OrderControllerTest {
     assertThat(redirectAttributes.getFlashAttributes().get("message"))
         .isEqualTo("Order created successfully");
     verify(orderService).createOrderWithCompany(order, 5L);
+  }
+
+  /** Binds a submitted pre-GST price and resolves its Product inside the authenticated tenant. */
+  @Test
+  void saveOrder_withFivePercentProduct_preservesSubmittedPreGstPrice() {
+    Order order = new Order();
+    Product product = product(8L, "5.00", "120.00");
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
+    when(productService.getProductByIdAndCompanyId(8L, 5L)).thenReturn(product);
+    when(orderService.createOrderWithCompany(order, 5L)).thenReturn(order);
+
+    orderController.saveOrder(order, List.of(8L), List.of(2), List.of(100.0), new ConcurrentModel(),
+        new RedirectAttributesModelMap());
+
+    OrderItem item = order.getOrderItems().get(0);
+    assertThat(item.getPreGstUnitPrice()).isEqualByComparingTo("100.00");
+    assertThat(item.getUnitPrice()).isEqualTo(100.0);
+    assertThat(item.getProduct()).isSameAs(product);
+    verify(productService).getProductByIdAndCompanyId(8L, 5L);
+  }
+
+  /** Uses submitted edit price instead of the Product's current catalog price. */
+  @Test
+  void updateOrder_preservesSubmittedPreGstPrice() {
+    Order existing = new Order();
+    Order update = new Order();
+    Product product = product(8L, "5.00", "120.00");
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
+    when(orderService.getOrderByIdAndCompanyId(15L, 5L)).thenReturn(existing);
+    when(productService.getProductByIdAndCompanyId(8L, 5L)).thenReturn(product);
+    when(orderService.patchOrderForCompany(15L, update, 5L)).thenReturn(update);
+
+    orderController.updateOrder(15L, update, List.of(8L), List.of(3), List.of(42.50),
+        new ConcurrentModel(), new RedirectAttributesModelMap());
+
+    assertThat(update.getOrderItems().get(0).getPreGstUnitPrice()).isEqualByComparingTo("42.50");
+    assertThat(update.getOrderItems().get(0).getUnitPrice()).isEqualTo(42.5);
+  }
+
+  /** Rejects forged Product IDs outside the authenticated Company's catalog. */
+  @Test
+  void saveOrder_foreignCompanyProduct_returnsValidationErrorWithoutSaving() {
+    Order order = new Order();
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
+    when(productService.getProductByIdAndCompanyId(8L, 5L)).thenReturn(null);
+    Model model = new ConcurrentModel();
+
+    String view = orderController.saveOrder(order, List.of(8L), List.of(1), List.of(10.0), model,
+        new RedirectAttributesModelMap());
+
+    assertThat(view).isEqualTo("orders/form");
+    assertThat(model.getAttribute("error"))
+        .isEqualTo("Selected product was not found for this company.");
+    assertThat(order.getOrderItems()).isEmpty();
+    org.mockito.Mockito.verify(orderService, org.mockito.Mockito.never())
+        .createOrderWithCompany(any(), anyLong());
+  }
+
+  /** Falls back to catalog pricing for zero or missing GST when the form has no price. */
+  @Test
+  void saveOrder_zeroOrMissingGst_usesPreGstCatalogPrice() {
+    for (Product product : List.of(product(8L, "0.00", "70.00"), product(9L, null, "80.00"))) {
+      Order order = new Order();
+      Long productId = product.getId();
+      when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
+      when(productService.getProductByIdAndCompanyId(productId, 5L)).thenReturn(product);
+      when(orderService.createOrderWithCompany(order, 5L)).thenReturn(order);
+
+      orderController.saveOrder(order, List.of(productId), List.of(1), Arrays.asList((Double) null),
+          new ConcurrentModel(), new RedirectAttributesModelMap());
+
+      assertThat(order.getOrderItems().get(0).getPreGstUnitPrice())
+          .isEqualByComparingTo(product.getPreGstPrice());
+    }
+  }
+
+  /** Builds a Product fixture with its persisted tenant and price metadata. */
+  private Product product(Long id, String gst, String price) {
+    Product product = new Product();
+    product.setId(id);
+    product.setName("Widget");
+    product.setGstPercentage(gst == null ? null : new BigDecimal(gst));
+    product.setPreGstPrice(new BigDecimal(price));
+    return product;
   }
 
   @Test
