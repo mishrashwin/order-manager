@@ -39,3 +39,16 @@ Included: Company-scoped Product lookup, rejection of missing/foreign Products, 
 - Removed the CompanyService dependency and the controller-only company-name query/model assignment. DashboardController still derives Company ID from the authenticated context for tenant order and payment operations.
 - `GlobalModelAttributesTest` verifies companyName comes from the authenticated User's Company; focused dashboard tests verify the controller does not override it and the template includes the shared navbar that consumes it.
 - Focused tests passed: 6 tests, 0 failures/errors/skips. Source-level evidence: one explicit `CompanyService.getCompanyById` / `CompanyRepository.findById` call removed. Runtime SQL/query count and Neon transfer were not measured.
+
+## Phase 4.2 — Vendor PO duplicate initial load
+- **Intent:** Remove duplicate `GET /vendor/pos/list-ajax` on `#vendor-po` navigation while preserving tab switching, list actions, and loading/error UI.
+- **Change:** Hash handling now calls `tab.show()` and updates header buttons; the existing `shown.bs.tab` listener is the only initial list-load path. No backend code changed.
+- **Test:** Added `VendorListRequestFlowTemplateTest` to assert the hash handler does not call the loader and the tab event still does.
+- **Browser verification:** Not run here; procedure and expected counts are in the paired testing guide.
+- **README impact:** None; internal request-flow correction only.
+
+## Phase 4.3 — Cache Vendor PO Terms & Conditions settings
+- **Intent:** Avoid repeat company settings reads when the Terms & Conditions modal is opened repeatedly during one page visit.
+- **Change:** Cache a successful GET result in page memory, share the in-flight request, permit retry after failure, and replace cache data only after successful save. No browser storage or backend changes.
+- **Testing:** Added source-level JUnit coverage for cache/retry/save ordering. Manual Network verification procedure is in the paired testing guide.
+- **README impact:** None; internal request optimization only.

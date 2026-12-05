@@ -199,6 +199,26 @@ Append one entry per completed optimization:
 - **Risks or follow-up:** Global company-name behavior is covered by `GlobalModelAttributesTest`; template wiring confirms dashboard includes the shared navbar fragment. The existing global advice still performs its authenticated-user resolution.
 - **Commit:** Not committed (explicitly deferred).
 
+### 2026-12-05 — Phase 4.2 remove duplicate Vendor PO initial load
+- **Problem confirmed:** Loading `/vendors#vendor-po` activated the Bootstrap tab, whose `shown.bs.tab` listener loaded the PO list, and the hash handler also called the same loader directly.
+- **Change made:** Removed only the direct hash-handler loader call. `tab.show()` continues to trigger the shared tab event; direct URL navigation and normal tab revisits retain their prior behavior.
+- **Files changed:** `vendors/list.html`, `VendorListRequestFlowTemplateTest.java`, paired `db_optimize_3.1` branch/testing guides, and this playbook.
+- **Tests run and results:** `mvn "-Dmaven.repo.local=C:\Users\mishr\.m2\repository" "-Dtest=VendorListRequestFlowTemplateTest" test` — Pass, 1 test, 0 failures/errors/skips. `git diff --check` — Pass; only the pre-existing local properties CRLF warning appeared.
+- **Before/after request behavior:** Before: two initial `GET /vendor/pos/list-ajax?page=0` requests on hash navigation. After: one expected from `shown.bs.tab`; browser Network confirmation pending.
+- **Database/network impact:** Expected to remove one redundant paginated PO request path (page query, item-summary batch, possible count query) and one fragment response for hash navigation. Runtime query and transfer impact not measured.
+- **README impact:** None; internal request-flow correction only.
+- **Commit:** Not committed.
+
+### 2026-12-05 — Phase 4.3 Vendor PO terms settings cache
+- **Problem confirmed:** The Vendor PO modal issued `GET /vendor/pos/terms-conditions` on every opening; the endpoint reads the authenticated Company's settings.
+- **Change made:** Added page-memory cache and a shared in-flight promise. Failed reads remain retryable. Successful saves replace cached values; failed saves do not change them. No storage, backend, schema, or dependency changes.
+- **Files changed:** `vendors/list.html`, `VendorPoTermsCacheTemplateTest.java`, UI design rules, paired `db_optimize_3.1` branch/testing guides, and this playbook.
+- **Tests run and results:** `mvn "-Dmaven.repo.local=C:\Users\mishr\.m2\repository" "-Dtest=VendorListRequestFlowTemplateTest,VendorPoTermsCacheTemplateTest" test` — Pass, 2 tests, 0 failures/errors/skips. `git diff --check` — Pass; only the pre-existing local properties CRLF warning appeared.
+- **Before/after request behavior:** Before: one GET per modal opening. After: one GET on first successful opening; zero additional GETs during the page visit. A failed GET retries next opening; concurrent openings share one in-flight GET.
+- **Database/network impact:** Expected to eliminate repeated company settings reads and small JSON responses after first successful fetch. Runtime query and transfer impact not measured.
+- **README impact:** None; internal request optimization only.
+- **Commit:** Not committed.
+
 ### [Date] — [Area]
 - **Problem confirmed:**
 - **Evidence/baseline:**

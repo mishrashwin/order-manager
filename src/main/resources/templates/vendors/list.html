@@ -507,19 +507,52 @@
           }
       });
 
-      document.addEventListener('show.bs.modal', function (event) {
-          if (event.target.id !== 'termsConditionsModal') return;
+      // Keep settings in this page only and share any in-flight initial read.
+      let vendorPoTermsSettingsCache = null;
+      let vendorPoTermsSettingsRequest = null;
+      let vendorPoTermsSettingsGeneration = 0;
+      let vendorPoTermsModalShowSequence = 0;
 
-          const termsList = document.getElementById('termsList');
-          const toggle = document.getElementById('termsConditionsEnabled');
-          const toggleValue = document.getElementById('termsConditionsEnabledValue');
-          termsList.replaceChildren();
-          fetch('/vendor/pos/terms-conditions')
+      function getVendorPoTermsSettings() {
+          if (vendorPoTermsSettingsCache !== null) {
+              return Promise.resolve(vendorPoTermsSettingsCache);
+          }
+          if (vendorPoTermsSettingsRequest !== null) {
+              return vendorPoTermsSettingsRequest;
+          }
+
+          const requestGeneration = vendorPoTermsSettingsGeneration;
+          const request = fetch('/vendor/pos/terms-conditions')
               .then(response => {
                   if (!response.ok) throw new Error(`Request failed (${response.status})`);
                   return response.json();
               })
               .then(data => {
+                  if (requestGeneration === vendorPoTermsSettingsGeneration) {
+                      vendorPoTermsSettingsCache = data;
+                  }
+                  return data;
+              })
+              .finally(() => {
+                  if (vendorPoTermsSettingsRequest === request) {
+                      vendorPoTermsSettingsRequest = null;
+                  }
+              });
+          vendorPoTermsSettingsRequest = request;
+          return request;
+      }
+
+      document.addEventListener('show.bs.modal', function (event) {
+          if (event.target.id !== 'termsConditionsModal') return;
+
+          const showSequence = ++vendorPoTermsModalShowSequence;
+          const termsList = document.getElementById('termsList');
+          const toggle = document.getElementById('termsConditionsEnabled');
+          const toggleValue = document.getElementById('termsConditionsEnabledValue');
+          termsList.replaceChildren();
+          getVendorPoTermsSettings()
+              .then(data => {
+                  if (showSequence !== vendorPoTermsModalShowSequence) return;
                   toggle.checked = data.enabled !== false;
                   toggleValue.value = toggle.checked ? 'true' : 'false';
                   if (Array.isArray(data.terms) && data.terms.length) {
@@ -529,6 +562,7 @@
                   }
               })
               .catch(error => {
+                  if (showSequence !== vendorPoTermsModalShowSequence) return;
                   console.error('Error loading terms:', error);
                   toggle.checked = false;
                   toggleValue.value = 'false';
@@ -545,9 +579,11 @@
           const formData = new FormData(form);
           formData.set('termsConditionsEnabled', toggle.checked ? 'true' : 'false');
           formData.delete('termsConditions');
+          const savedTerms = [];
           document.querySelectorAll('#termsList input[name="termsConditions"]').forEach(input => {
-              if (input.value.trim()) formData.append('termsConditions', input.value.trim());
+              if (input.value.trim()) savedTerms.push(input.value.trim());
           });
+          savedTerms.forEach(term => formData.append('termsConditions', term));
 
           const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
           const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
@@ -561,6 +597,9 @@
               })
               .then(data => {
                   if (!data.success) throw new Error(data.message || 'Unknown error');
+                  vendorPoTermsSettingsGeneration++;
+                  vendorPoTermsSettingsCache = { enabled: toggle.checked, terms: savedTerms };
+                  vendorPoTermsSettingsRequest = null;
                   bootstrap.Modal.getInstance(document.getElementById('termsConditionsModal')).hide();
                   const alertDiv = document.createElement('div');
                   alertDiv.className = 'alert alert-success alert-dismissible fade show';
@@ -593,8 +632,6 @@
           const tab = new bootstrap.Tab(tabEl);
           tab.show();
           toggleHeaderButtons('vendor-po');
-          // Load immediately
-          loadVendorPoList(0);
       }
 
       // Bulk upload modal file handling
