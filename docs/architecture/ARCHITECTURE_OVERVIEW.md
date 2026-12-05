@@ -377,6 +377,8 @@
 | GlobalModelAttributes | Navbar attributes | config/GlobalModelAttributes.java |
 | MethodLoggingAspect | AOP logging | aspect/MethodLoggingAspect.java |
 
+`GlobalModelAttributes` supplies `companyName` from the authenticated User's Company for shared navbar rendering. Controllers should not query Company again solely to set this model attribute.
+
 ---
 
 ---

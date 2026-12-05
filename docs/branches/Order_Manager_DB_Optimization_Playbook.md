@@ -188,6 +188,37 @@ Append one entry per completed optimization:
 - **Risks or follow-up:** The previous item collection declared no ordering, so exact historical item-summary ordering is unspecified. The optimized summary now deterministically uses ascending `OrderItem.id`; tests cover IDs inserted out of order and legacy fallback when no item rows exist.
 - **Commit:** Not committed (explicitly deferred).
 
+### 2026-12-05 — Phase 3.3 remove redundant Dashboard Company lookup
+- **Problem confirmed:** DashboardController loaded Company by authenticated Company ID only to set `companyName`; `GlobalModelAttributes` already loads the authenticated User's EAGER Company and supplies the same display value to every MVC view. `dashboard.html` includes `fragments/unified-navbar`, which renders `${companyName}`.
+- **Change made:** Removed only DashboardController's CompanyService dependency, name lookup, and model assignment. Kept the authenticated Company ID for the dashboard order query and payment reminder service, and kept the current-user lookup for role checks.
+- **Files changed:** `DashboardController.java`, `DashboardControllerTest.java`, architecture overview/backend rules, dashboard test matrix/progress, paired branch guide, and this playbook.
+- **README impact:** None; this only removes a duplicate internal read and preserves existing rendering.
+- **Tests run and results:** `mvn "-Dmaven.repo.local=C:\Users\mishr\.m2\repository" "-Dtest=DashboardControllerTest,GlobalModelAttributesTest" test` — Pass, 6 tests, 0 failures/errors/skips.
+- **Before/after query evidence:** Source inspection confirms the controller previously called `CompanyService.getCompanyById`, which delegates to `CompanyRepository.findById`; that explicit lookup is removed. Tenant-scoped order and payment operations remain. No runtime SQL capture was performed, so one fewer repository call is confirmed at source level; actual SQL/query-count reduction is not runtime-measured.
+- **Neon transfer comparison (period):** Not measured; no production database was accessed.
+- **Risks or follow-up:** Global company-name behavior is covered by `GlobalModelAttributesTest`; template wiring confirms dashboard includes the shared navbar fragment. The existing global advice still performs its authenticated-user resolution.
+- **Commit:** Not committed (explicitly deferred).
+
+### 2026-12-05 — Phase 4.2 remove duplicate Vendor PO initial load
+- **Problem confirmed:** Loading `/vendors#vendor-po` activated the Bootstrap tab, whose `shown.bs.tab` listener loaded the PO list, and the hash handler also called the same loader directly.
+- **Change made:** Removed only the direct hash-handler loader call. `tab.show()` continues to trigger the shared tab event; direct URL navigation and normal tab revisits retain their prior behavior.
+- **Files changed:** `vendors/list.html`, `VendorListRequestFlowTemplateTest.java`, paired `db_optimize_3.1` branch/testing guides, and this playbook.
+- **Tests run and results:** `mvn "-Dmaven.repo.local=C:\Users\mishr\.m2\repository" "-Dtest=VendorListRequestFlowTemplateTest" test` — Pass, 1 test, 0 failures/errors/skips. `git diff --check` — Pass; only the pre-existing local properties CRLF warning appeared.
+- **Before/after request behavior:** Before: two initial `GET /vendor/pos/list-ajax?page=0` requests on hash navigation. After: one expected from `shown.bs.tab`; browser Network confirmation pending.
+- **Database/network impact:** Expected to remove one redundant paginated PO request path (page query, item-summary batch, possible count query) and one fragment response for hash navigation. Runtime query and transfer impact not measured.
+- **README impact:** None; internal request-flow correction only.
+- **Commit:** Not committed.
+
+### 2026-12-05 — Phase 4.3 Vendor PO terms settings cache
+- **Problem confirmed:** The Vendor PO modal issued `GET /vendor/pos/terms-conditions` on every opening; the endpoint reads the authenticated Company's settings.
+- **Change made:** Added page-memory cache and a shared in-flight promise. Failed reads remain retryable. Successful saves replace cached values; failed saves do not change them. No storage, backend, schema, or dependency changes.
+- **Files changed:** `vendors/list.html`, `VendorPoTermsCacheTemplateTest.java`, UI design rules, paired `db_optimize_3.1` branch/testing guides, and this playbook.
+- **Tests run and results:** `mvn "-Dmaven.repo.local=C:\Users\mishr\.m2\repository" "-Dtest=VendorListRequestFlowTemplateTest,VendorPoTermsCacheTemplateTest" test` — Pass, 2 tests, 0 failures/errors/skips. `git diff --check` — Pass; only the pre-existing local properties CRLF warning appeared.
+- **Before/after request behavior:** Before: one GET per modal opening. After: one GET on first successful opening; zero additional GETs during the page visit. A failed GET retries next opening; concurrent openings share one in-flight GET.
+- **Database/network impact:** Expected to eliminate repeated company settings reads and small JSON responses after first successful fetch. Runtime query and transfer impact not measured.
+- **README impact:** None; internal request optimization only.
+- **Commit:** Not committed.
+
 ### [Date] — [Area]
 - **Problem confirmed:**
 - **Evidence/baseline:**

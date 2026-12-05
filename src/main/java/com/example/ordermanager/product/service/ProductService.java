@@ -48,6 +48,11 @@ public class ProductService {
     return productRepository.findById(id).orElse(null);
   }
 
+  /** Finds a Product only when it belongs to the authenticated Company's catalog. */
+  public Product getProductByIdAndCompanyId(Long id, Long companyId) {
+    return productRepository.findByIdAndCompany_Id(id, companyId).orElse(null);
+  }
+
   public Product saveProductWithCompany(Product product, Long companyId) {
     Company company =
         companyService.getCompanyById(companyId).orElseThrow(() -> new IllegalArgumentException(

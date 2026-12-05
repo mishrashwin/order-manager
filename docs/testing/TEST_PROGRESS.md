@@ -746,3 +746,11 @@ Notes
 # 2026-12-04 — Order line GST price binding
 - Corrected MVC form binding for submitted pre-GST unit prices and made legacy edit reconstruction use the selected Product GST percentage.
 - Focused automated tests and authenticated browser validation: Not run in this turn. Manual scenarios are documented in docs/branches/db_optimize-TESTING.md.
+# Order Product price binding (2026-12-05)
+- Added focused controller, service, and template/entity coverage for submitted pre-GST pricing, 5% inclusive totals, edit binding, legacy reconstruction, zero/missing GST, changed Product GST, and foreign-Company Product rejection.
+- Execution: 53 focused tests passed (0 failures, 0 errors, 0 skipped) using `-Dmaven.repo.local=C:\Users\mishr\.m2\repository`; the exact command without the override fails before compilation because `C:\.m2\repository` is not writable. A Flyway metadata 401 was non-fatal.
+
+# Phase 3.3 — Dashboard shared company name
+- **Intent:** Remove DashboardController's duplicate CompanyService lookup used only for `companyName`; global advice already populates it from the authenticated User's Company, and the dashboard includes the shared navbar.
+- **Documentation/tests planned:** Dashboard controller and template/global-attribute focused tests, branch testing guide, optimization playbook, architecture rules/overview, and this progress record.
+- **Execution:** `mvn "-Dmaven.repo.local=C:\Users\mishr\.m2\repository" "-Dtest=DashboardControllerTest,GlobalModelAttributesTest" test` — Pass, 6 tests, 0 failures/errors/skips. Source review confirms one explicit CompanyService/CompanyRepository lookup path removed from DashboardController; runtime SQL and Neon transfer not measured.

@@ -98,7 +98,7 @@ public class OrderController {
         order.setStatus(OrderStatus.CREATED);
       }
       Long companyId = securityContextHelper.getCompanyIdFromContext();
-      buildOrderItems(order, itemProductIds, itemQuantities, itemPreGstUnitPrices);
+      buildOrderItems(order, itemProductIds, itemQuantities, itemPreGstUnitPrices, companyId);
       Order savedOrder = orderService.createOrderWithCompany(order, companyId);
       // ── audit ──
       try {
@@ -166,7 +166,8 @@ public class OrderController {
       }
       Order oldOrderSnapshot = createAuditSnapshot(oldOrder);
 
-      buildOrderItems(updatedOrder, itemProductIds, itemQuantities, itemPreGstUnitPrices);
+      buildOrderItems(updatedOrder, itemProductIds, itemQuantities, itemPreGstUnitPrices,
+          companyId);
       Order savedOrder = orderService.patchOrderForCompany(id, updatedOrder, companyId);
 
       // ── audit ──
@@ -279,7 +280,7 @@ public class OrderController {
    * by ID (if provided) and stores the submitted pre-GST unit price for tax-inclusive calculation.
    */
   private void buildOrderItems(Order order, List<Long> itemProductIds, List<Integer> itemQuantities,
-      List<Double> itemPreGstUnitPrices) {
+      List<Double> itemPreGstUnitPrices, Long companyId) {
     order.getOrderItems().clear();
 
     if (itemProductIds == null || itemProductIds.isEmpty()) {
@@ -306,15 +307,16 @@ public class OrderController {
       item.setOrder(order);
 
       if (productId != null && productId > 0) {
-        Product product = productService.getProductById(productId);
-        if (product != null) {
-          item.setProduct(product);
-          item.setProductName(product.getName());
-          if (preGstUnitPrice == null && product.getPreGstPrice() != null) {
-            preGstUnitPrice = product.getPreGstPrice().doubleValue();
-          } else if (preGstUnitPrice == null && product.getPrice() != null) {
-            legacyUnitPrice = product.getPrice();
-          }
+        Product product = productService.getProductByIdAndCompanyId(productId, companyId);
+        if (product == null) {
+          throw new IllegalArgumentException("Selected product was not found for this company.");
+        }
+        item.setProduct(product);
+        item.setProductName(product.getName());
+        if (preGstUnitPrice == null && product.getPreGstPrice() != null) {
+          preGstUnitPrice = product.getPreGstPrice().doubleValue();
+        } else if (preGstUnitPrice == null && product.getPrice() != null) {
+          legacyUnitPrice = product.getPrice();
         }
       }
 

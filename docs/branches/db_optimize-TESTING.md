@@ -119,4 +119,8 @@ Verify the dashboard retains the current card, modal, search, and urgent-notice 
 - Save and reopen an item with a legacy inclusive unit price and no stored pre-GST price. Confirm its base price is derived using that product's GST rate, not a hard-coded 18%.
 - Repeat with a zero or missing GST rate and confirm the legacy unit price is not taxed again.
 
-**Execution:** Not run in this turn. Automated tests and authenticated browser verification remain outstanding.
+**Automated scenarios added:** `OrderControllerTest`, `OrderServiceTest`, and `OrderFormTemplateTest` now cover 5% GST create totals, submitted edit price, legacy edit reconstruction, zero/missing GST, forged foreign-Company Product IDs, and changed Product GST behavior.
+
+**Execution (2026-12-05):** The exact requested Maven command could not create its default `C:\.m2\repository`. Focused tests passed when retried with `-Dmaven.repo.local=C:\Users\mishr\.m2\repository`: 53 tests, 0 failures, 0 errors, 0 skipped. Maven emitted a non-fatal 401 while checking Flyway metadata; compilation and tests completed successfully.
+
+**Behavior/limitation:** OrderItem has no historical GST percentage snapshot. For legacy rows without a stored pre-GST price, the form reconstructs from the current Product GST rate; a rate changed since the order therefore changes the displayed reconstructed base price. Zero or missing GST treats the legacy inclusive unit price as the base price.
