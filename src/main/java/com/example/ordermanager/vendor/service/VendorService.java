@@ -56,29 +56,49 @@ public class VendorService {
         companyService.getCompanyById(companyId).orElseThrow(() -> new IllegalArgumentException(
             "Company not found. Cannot create vendor without a company."));
 
+    // Updates apply form fields to a Vendor already scoped to this Company.
+    Vendor target = vendor;
+    if (vendor.getId() != null) {
+      target = vendorRepository.findByIdAndCompany_Id(vendor.getId(), companyId).orElseThrow(
+          () -> new IllegalArgumentException("Vendor is not available for this company."));
+    }
+
     validateRequiredFields(vendor);
-    vendor.setCompany(company);
+    String normalizedPhone =
+        PhoneNumberUtils.normalizeOptionalInternational(vendor.getPhone(), "Vendor Phone No");
 
-    if (vendor.getCompanyName() != null) {
-      vendor.setCompanyName(vendor.getCompanyName().trim().toUpperCase());
-    }
-    if (vendor.getContactPerson() != null) {
-      vendor.setContactPerson(helper.toTitleCase(vendor.getContactPerson().trim()));
-    }
-    if (vendor.getEmail() != null) {
-      vendor.setEmail(vendor.getEmail().trim());
-    }
-    if (vendor.getGstn() != null) {
-      vendor.setGstn(vendor.getGstn().trim());
-    }
-    if (vendor.getAddress() != null) {
-      vendor.setAddress(vendor.getAddress().trim());
+    if (vendor.getId() != null) {
+      target.setCompanyName(vendor.getCompanyName());
+      target.setContactPerson(vendor.getContactPerson());
+      target.setEmail(vendor.getEmail());
+      target.setPhone(vendor.getPhone());
+      target.setAddress(vendor.getAddress());
+      target.setGstn(vendor.getGstn());
+      target.setState(vendor.getState());
+      target.setDefaultPaymentTerms(vendor.getDefaultPaymentTerms());
+    } else {
+      target.setCompany(company);
     }
 
-    vendor.setPhone(
-        PhoneNumberUtils.normalizeOptionalInternational(vendor.getPhone(), "Vendor Phone No"));
+    if (target.getCompanyName() != null) {
+      target.setCompanyName(target.getCompanyName().trim().toUpperCase());
+    }
+    if (target.getContactPerson() != null) {
+      target.setContactPerson(helper.toTitleCase(target.getContactPerson().trim()));
+    }
+    if (target.getEmail() != null) {
+      target.setEmail(target.getEmail().trim());
+    }
+    if (target.getGstn() != null) {
+      target.setGstn(target.getGstn().trim());
+    }
+    if (target.getAddress() != null) {
+      target.setAddress(target.getAddress().trim());
+    }
 
-    return vendorRepository.save(vendor);
+    target.setPhone(normalizedPhone);
+
+    return vendorRepository.save(target);
   }
 
   private void validateRequiredFields(Vendor vendor) {
