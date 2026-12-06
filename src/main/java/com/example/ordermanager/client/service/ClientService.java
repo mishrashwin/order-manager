@@ -49,6 +49,11 @@ public class ClientService {
     return clientRepository.findById(id).orElse(null);
   }
 
+  /** Finds a Client only when it belongs to the authenticated Company's records. */
+  public Client getClientByIdAndCompanyId(Long id, Long companyId) {
+    return clientRepository.findByIdAndCompanyId(id, companyId).orElse(null);
+  }
+
   public void saveClientWithCompany(Client client, Long companyId) {
     Company company =
         companyService.getCompanyById(companyId).orElseThrow(() -> new IllegalArgumentException(

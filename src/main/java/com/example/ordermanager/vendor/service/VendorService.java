@@ -46,6 +46,11 @@ public class VendorService {
     return vendorRepository.findById(id).orElse(null);
   }
 
+  /** Finds a Vendor only when it belongs to the authenticated Company's records. */
+  public Vendor getVendorByIdAndCompanyId(Long id, Long companyId) {
+    return vendorRepository.findByIdAndCompany_Id(id, companyId).orElse(null);
+  }
+
   public Vendor saveVendorWithCompany(Vendor vendor, Long companyId) {
     Company company =
         companyService.getCompanyById(companyId).orElseThrow(() -> new IllegalArgumentException(

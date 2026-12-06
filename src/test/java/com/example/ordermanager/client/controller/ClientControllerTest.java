@@ -37,6 +37,36 @@ class ClientControllerTest {
         new ClientController(clientService, securityContextHelper, passwordVerificationService);
   }
 
+  /** Preserves the edit form for an owned Client and uses the company-scoped lookup. */
+  @Test
+  void editClient_ownedRecordUsesTenantScopedLookupAndKeepsEditForm() {
+    Client client = new Client();
+    client.setId(11L);
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(7L);
+    when(clientService.getClientByIdAndCompanyId(11L, 7L)).thenReturn(client);
+    Model model = new ConcurrentModel();
+
+    String view = clientController.editClient(11L, "/orders", model);
+
+    assertThat(view).isEqualTo("clients/form");
+    assertThat(model.getAttribute("client")).isSameAs(client);
+    assertThat(model.getAttribute("returnTo")).isEqualTo("/orders");
+    verify(clientService).getClientByIdAndCompanyId(11L, 7L);
+  }
+
+  /** Redirects foreign Client IDs without placing their data in the form model. */
+  @Test
+  void editClient_foreignRecordRedirectsWithoutRenderingRecord() {
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(7L);
+    when(clientService.getClientByIdAndCompanyId(22L, 7L)).thenReturn(null);
+    Model model = new ConcurrentModel();
+
+    String view = clientController.editClient(22L, null, model);
+
+    assertThat(view).isEqualTo("redirect:/clients");
+    assertThat(model.getAttribute("client")).isNull();
+  }
+
   @Test
   void saveClient_addSuccess_redirectsToClientListWithMessage() {
     Client client = new Client();

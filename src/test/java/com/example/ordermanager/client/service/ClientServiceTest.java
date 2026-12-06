@@ -77,5 +77,22 @@ class ClientServiceTest {
 
     verify(clientRepository, never()).save(any(Client.class));
   }
+
+  /** Returns an owned Client through the company-scoped repository method. */
+  @Test
+  void getClientByIdAndCompanyId_returnsOwnedClient() {
+    Client client = new Client();
+    when(clientRepository.findByIdAndCompanyId(12L, 9L)).thenReturn(Optional.of(client));
+
+    assertThat(clientService.getClientByIdAndCompanyId(12L, 9L)).isSameAs(client);
+  }
+
+  /** Returns no Client when the scoped lookup does not match the current Company. */
+  @Test
+  void getClientByIdAndCompanyId_returnsNullForForeignClient() {
+    when(clientRepository.findByIdAndCompanyId(12L, 9L)).thenReturn(Optional.empty());
+
+    assertThat(clientService.getClientByIdAndCompanyId(12L, 9L)).isNull();
+  }
 }
 

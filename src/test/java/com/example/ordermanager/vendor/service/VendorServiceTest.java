@@ -104,5 +104,22 @@ class VendorServiceTest {
 
     verify(vendorRepository, never()).save(any(Vendor.class));
   }
+
+  /** Returns an owned Vendor through the company-scoped repository method. */
+  @Test
+  void getVendorByIdAndCompanyId_returnsOwnedVendor() {
+    Vendor vendor = new Vendor();
+    when(vendorRepository.findByIdAndCompany_Id(12L, 5L)).thenReturn(Optional.of(vendor));
+
+    assertThat(vendorService.getVendorByIdAndCompanyId(12L, 5L)).isSameAs(vendor);
+  }
+
+  /** Returns no Vendor when the scoped lookup does not match the current Company. */
+  @Test
+  void getVendorByIdAndCompanyId_returnsNullForForeignVendor() {
+    when(vendorRepository.findByIdAndCompany_Id(12L, 5L)).thenReturn(Optional.empty());
+
+    assertThat(vendorService.getVendorByIdAndCompanyId(12L, 5L)).isNull();
+  }
 }
 

@@ -213,6 +213,9 @@ Example:
 - Validate all inputs
 - Never trust client-side validation
 - Enforce role-based access in backend
+- For tenant-owned records loaded by an ID route, including GET edit forms, derive the Company ID
+  from the authenticated context and use a company-scoped repository/service lookup. Never render
+  a record resolved only by its global ID; return the route's safe not-found/collection behavior.
 
 ---
 

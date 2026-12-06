@@ -123,11 +123,16 @@ public class ProductController {
     }
   }
 
+  /** Loads an edit form only for a Product owned by the authenticated Company. */
   @GetMapping("/edit/{id}")
   public String editProduct(@PathVariable Long id, @RequestParam(required = false) String returnTo,
       Model model) {
     Long companyId = securityContextHelper.getCompanyIdFromContext();
-    model.addAttribute("product", productService.getProductById(id));
+    Product product = productService.getProductByIdAndCompanyId(id, companyId);
+    if (product == null) {
+      return "redirect:/products";
+    }
+    model.addAttribute("product", product);
     model.addAttribute("vendors", vendorService.getVendorsByCompanyId(companyId));
     model.addAttribute("returnTo", sanitizeReturnTo(returnTo));
     return "products/form";

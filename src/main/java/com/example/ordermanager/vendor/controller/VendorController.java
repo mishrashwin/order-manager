@@ -230,10 +230,16 @@ public class VendorController {
     return message != null && message.toLowerCase().contains("phone");
   }
 
+  /** Loads an edit form only for a Vendor owned by the authenticated Company. */
   @GetMapping("/edit/{id}")
   public String editVendor(@PathVariable Long id, @RequestParam(required = false) String returnTo,
       Model model) {
-    model.addAttribute("vendor", vendorService.getVendorById(id));
+    Long companyId = securityContextHelper.getCompanyIdFromContext();
+    Vendor vendor = vendorService.getVendorByIdAndCompanyId(id, companyId);
+    if (vendor == null) {
+      return "redirect:/vendors";
+    }
+    model.addAttribute("vendor", vendor);
     model.addAttribute("returnTo", sanitizeReturnTo(returnTo, "/vendors", "/products"));
     return "vendors/form";
   }

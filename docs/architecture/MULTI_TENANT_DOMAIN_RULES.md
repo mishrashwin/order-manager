@@ -131,6 +131,9 @@ Implemented via: `CompanyService.canUsersLogin`
 **NEVER** use unfiltered methods in tenant-facing paths:
 - ❌ `findAll()` - returns all companies' data
 - ❌ `findById(Long id)` - without company check
+- Do not load a tenant-owned record by ID alone for a GET edit form. Resolve the authenticated
+  company with `SecurityContextHelper` and use a company-scoped lookup; treat a non-match as absent
+  and do not put the foreign entity in the response model.
 
 ## 5.3 Repository Pattern Examples
 
