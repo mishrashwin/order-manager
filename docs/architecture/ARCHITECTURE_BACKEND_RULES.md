@@ -213,6 +213,9 @@ Example:
 - Validate all inputs
 - Never trust client-side validation
 - Enforce role-based access in backend
+- For tenant-owned records loaded by an ID route, including GET edit forms, derive the Company ID
+  from the authenticated context and use a company-scoped repository/service lookup. Never render
+  a record resolved only by its global ID; return the route's safe not-found/collection behavior.
 
 ---
 
@@ -312,3 +315,8 @@ If any guideline is violated:
 - Store issue-time buyer/vendor/address/terms/financial values on the PO revision. Issued PDF generation reads those snapshots and persisted totals; it does not load live Company or Vendor data or calculate tax.
 - DRAFT is the only editable PO status. Amendments create a new revision row and retain the old issued PDF. A Company+PO number+revision unique constraint protects numbering.
 - Money uses BigDecimal and explicit two-decimal HALF_UP rounding. GST place-of-supply uses Bill To and Vendor GST state codes; missing codes follow the documented inter-state fallback. Charge tax treatment must be explicit.
+
+## Tenant-owned form submissions
+- Validate submitted entity IDs on both GET and POST paths using a lookup scoped to the authenticated Company. Never trust the Company or entity relationship carried by a bound form object.
+- On updates, copy only editable form fields onto the company-scoped persisted entity; preserve its ID, Company, and server-managed fields. Reject missing or foreign IDs before saving.
+- Resolve every submitted tenant-owned reference, including Product Vendor selections, through the same authenticated Company scope. Reject foreign or nonexistent references before any persistence.
