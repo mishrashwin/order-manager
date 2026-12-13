@@ -89,9 +89,10 @@ public class OrderController {
   public String saveOrder(@ModelAttribute("order") Order order,
       @RequestParam(required = false) List<Long> itemProductIds,
       @RequestParam(required = false) List<Integer> itemQuantities,
-      @RequestParam(required = false,
-          name = "itemPreGstUnitPrices") List<Double> itemPreGstUnitPrices,
-      Model model, RedirectAttributes redirectAttributes) {
+      @RequestParam(required = false, name = "itemPreGstUnitPrices")
+          List<Double> itemPreGstUnitPrices,
+      Model model,
+      RedirectAttributes redirectAttributes) {
     try {
       if (order.getStatus() == null) {
         order.setStatus(OrderStatus.CREATED);
@@ -152,9 +153,10 @@ public class OrderController {
   public String updateOrder(@PathVariable Long id, @ModelAttribute("order") Order updatedOrder,
       @RequestParam(required = false) List<Long> itemProductIds,
       @RequestParam(required = false) List<Integer> itemQuantities,
-      @RequestParam(required = false,
-          name = "itemPreGstUnitPrices") List<Double> itemPreGstUnitPrices,
-      Model model, RedirectAttributes redirectAttributes) {
+      @RequestParam(required = false, name = "itemPreGstUnitPrices")
+          List<Double> itemPreGstUnitPrices,
+      Model model,
+      RedirectAttributes redirectAttributes) {
     try {
       Long companyId = securityContextHelper.getCompanyIdFromContext();
       Order oldOrder = orderService.getOrderByIdAndCompanyId(id, companyId);
@@ -290,8 +292,7 @@ public class OrderController {
       Integer qty =
           (itemQuantities != null && i < itemQuantities.size()) ? itemQuantities.get(i) : null;
       Double preGstUnitPrice = (itemPreGstUnitPrices != null && i < itemPreGstUnitPrices.size())
-          ? itemPreGstUnitPrices.get(i)
-          : null;
+          ? itemPreGstUnitPrices.get(i) : null;
       Double legacyUnitPrice = null;
 
       if (productId == null && (qty == null || qty <= 0)) {
