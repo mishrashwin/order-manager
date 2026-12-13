@@ -267,6 +267,12 @@ Every development branch maintains an implementation document and a tester-focus
 - **OpenAPI**: SpringDoc is present, but the UI is disabled by default in the shipped profiles
 - **Postman**: Import from `/v3/api-docs` only after enabling SpringDoc locally
 
+### Browser E2E Testing (Opt-in)
+- The Playwright Java suite runs only through Maven Failsafe: `mvn -Pe2e verify`.
+- It requires Playwright Chromium and a dedicated local PostgreSQL database named `order_manager_e2e`; provide `E2E_DB_USERNAME`, `E2E_DB_PASSWORD`, and optionally `E2E_DB_PORT` (default `5432`).
+- A startup guard rejects non-loopback hosts, unexpected ports/database names, or any active profile other than `e2e`. Never use the development, shared, staging, Neon, or production database.
+- Setup and scenarios: [Playwright E2E testing guide](docs/branches/playwright_e2e-TESTING.md).
+
 ---
 
 ## 🐛 Troubleshooting

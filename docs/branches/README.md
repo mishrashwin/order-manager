@@ -25,5 +25,6 @@ Use the repository's actual branch name, as returned by `git branch --show-curre
 | Development documentation standard (`documentation`) | [documentation.md](documentation.md) | [documentation-TESTING.md](documentation-TESTING.md) |
 | Database optimization and order price binding (db_optimize) | [db_optimize.md](db_optimize.md), [Order_Manager_DB_Optimization_Playbook.md](Order_Manager_DB_Optimization_Playbook.md) | [db_optimize-TESTING.md](db_optimize-TESTING.md) |
 | Checked-out database optimization work (`db_optimize_3.1`) | [db_optimize_3.1.md](db_optimize_3.1.md) | [db_optimize_3.1-TESTING.md](db_optimize_3.1-TESTING.md) |
+| Playwright Java E2E foundation and core read-only coverage — Phases 1 and 2 | [playwright_e2e.md](playwright_e2e.md) | [playwright_e2e-TESTING.md](playwright_e2e-TESTING.md) |
 
 “Not present” identifies an absent historical testing guide; no historical records are fabricated. Add rows when branch documents are created, and keep links paired for new work.

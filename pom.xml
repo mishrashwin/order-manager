@@ -222,6 +222,12 @@
       <artifactId>poi-ooxml</artifactId>
       <version>5.2.5</version>
     </dependency>
+    <dependency>
+      <groupId>com.microsoft.playwright</groupId>
+      <artifactId>playwright</artifactId>
+      <version>${playwright.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
   <description>Spring Boot executable application for managing client orders end-to-end
   </description>
@@ -238,8 +244,50 @@
 
   <properties>
     <java.version>17</java.version>
+    <playwright.version>1.65.0</playwright.version>
+    <maven-failsafe-plugin.version>3.6.1</maven-failsafe-plugin.version>
   </properties>
 
   <version>0.0.1-SNAPSHOT</version>
 
+  <profiles>
+    <profile>
+      <id>e2e</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <skipTests>true</skipTests>
+            </configuration>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-failsafe-plugin</artifactId>
+            <version>${maven-failsafe-plugin.version}</version>
+            <configuration>
+              <includes>
+                <include>**/*E2EIT.java</include>
+              </includes>
+              <systemPropertyVariables>
+                <spring.profiles.active>e2e</spring.profiles.active>
+              </systemPropertyVariables>
+              <environmentVariables>
+                <PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD>1</PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD>
+              </environmentVariables>
+            </configuration>
+            <executions>
+              <execution>
+                <goals>
+                  <goal>integration-test</goal>
+                  <goal>verify</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>
