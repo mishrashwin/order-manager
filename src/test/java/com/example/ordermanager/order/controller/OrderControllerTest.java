@@ -24,6 +24,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,6 +61,39 @@ class OrderControllerTest {
 
   private OrderController orderController;
 
+  /** Confirms date reset retains search while Clear Search remains a separate action. */
+  @Test
+  void ordersTemplate_resetDatesPreservesSearchAndClearSearchIsSeparate() throws IOException {
+    String template =
+        Files.readString(Path.of("src", "main", "resources", "templates", "orders", "list.html"),
+            StandardCharsets.UTF_8);
+    int resetStart = template.indexOf("function resetDateRange()");
+    String resetFunction =
+        template.substring(resetStart, template.indexOf("</script>", resetStart));
+
+    assertThat(resetFunction).contains("input[name=\"search\"]");
+    assertThat(resetFunction).contains("params.set('search'");
+    assertThat(resetFunction).contains("sessionStorage.setItem('orders-list-filters', query)");
+    assertThat(resetFunction).contains("window.location.href = '/orders?' + query");
+    assertThat(resetFunction).contains("window.location.href = '/orders'");
+    assertThat(template).contains("title=\"Clear Search\"");
+    assertThat(template).contains("sessionStorage.removeItem('orders-list-filters')");
+    assertThat(resetFunction).doesNotContain("startDate", "endDate");
+  }
+
+  /** Confirms the Orders table renders UTC creation date/time and a fallback for legacy NULLs. */
+  @Test
+  void ordersTemplate_displaysCreatedOnAndNullFallback() throws IOException {
+    String template =
+        Files.readString(Path.of("src", "main", "resources", "templates", "orders", "list.html"),
+            StandardCharsets.UTF_8);
+
+    assertThat(template).contains("<span>Created On</span>");
+    assertThat(template).contains("Newest first");
+    assertThat(template).contains("@orderCreatedAtDisplayFormatter.format(order.createdAt)");
+    assertThat(template).contains("#temporals.format(order.orderDate, 'dd MMM yyyy')");
+  }
+
   @BeforeEach
   void setUp() {
     orderController = new OrderController(orderService, orderActivityService, clientService,
@@ -64,17 +101,18 @@ class OrderControllerTest {
   }
 
   @Test
-  void listOrders_success_returnsOrderListWithDefaultDateRange() {
+  void listOrders_success_defaultsToAllOrderHistory() {
     List<Order> orders = Arrays.asList(new Order(), new Order());
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
-    when(orderService.searchOrders(eq(5L), eq(null), any(LocalDate.class), any(LocalDate.class),
-        any(Pageable.class))).thenReturn(new PageImpl<>(orders));
+    when(orderService.searchOrders(eq(5L), eq(null), eq(null), eq(null), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(orders));
 
     Model model = new ConcurrentModel();
     String view = orderController.listOrders(null, null, null, 0, 10, model);
 
     assertThat(view).isEqualTo("orders/list");
     assertThat(model.getAttribute("orders")).isEqualTo(orders);
+    verify(orderService).searchOrders(5L, null, null, null, PageRequest.of(0, 10));
   }
 
   @Test
@@ -91,6 +129,49 @@ class OrderControllerTest {
     assertThat(model.getAttribute("orders")).isEqualTo(orders);
     verify(orderService).searchOrders(5L, "widget", LocalDate.of(2025, 1, 10),
         LocalDate.of(2025, 1, 20), PageRequest.of(0, 10));
+  }
+
+  /** Clears invalid date and search values when the controller falls back to unfiltered history. */
+  @Test
+  void listOrders_invalidPartialDates_clearsControlsAndResetsPage() {
+    List<Order> allHistory = List.of(new Order());
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
+    when(orderService.searchOrders(5L, "stale term", LocalDate.of(2025, 1, 10), null,
+        PageRequest.of(4, 10))).thenThrow(
+            new IllegalArgumentException("Enter both start and end dates, or clear both dates."));
+    when(orderService.searchOrders(5L, null, null, null, PageRequest.of(0, 10)))
+        .thenReturn(new PageImpl<>(allHistory));
+
+    Model model = new ConcurrentModel();
+    orderController.listOrders("2025-01-10", null, "stale term", 4, 10, model);
+
+    assertThat(model.getAttribute("orders")).isEqualTo(allHistory);
+    assertThat(model.getAttribute("startDate")).isNull();
+    assertThat(model.getAttribute("endDate")).isNull();
+    assertThat(model.getAttribute("search")).isNull();
+    assertThat(model.getAttribute("currentPage")).isEqualTo(1);
+    assertThat(model.getAttribute("filterError"))
+        .isEqualTo("Enter both start and end dates, or clear both dates.");
+    verify(orderService).searchOrders(5L, null, null, null, PageRequest.of(0, 10));
+  }
+
+  /** Clears malformed dates and search before rendering the all-history fallback. */
+  @Test
+  void listOrders_malformedDate_clearsControlsAndReturnsAllHistory() {
+    List<Order> allHistory = List.of(new Order());
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
+    when(orderService.searchOrders(5L, null, null, null, PageRequest.of(0, 10)))
+        .thenReturn(new PageImpl<>(allHistory));
+
+    Model model = new ConcurrentModel();
+    orderController.listOrders("not-a-date", "2025-01-20", "stale term", 0, 10, model);
+
+    assertThat(model.getAttribute("orders")).isEqualTo(allHistory);
+    assertThat(model.getAttribute("startDate")).isNull();
+    assertThat(model.getAttribute("endDate")).isNull();
+    assertThat(model.getAttribute("search")).isNull();
+    assertThat(model.getAttribute("filterError")).isEqualTo("Enter dates using yyyy-MM-dd format.");
+    verify(orderService).searchOrders(5L, null, null, null, PageRequest.of(0, 10));
   }
 
   @Test

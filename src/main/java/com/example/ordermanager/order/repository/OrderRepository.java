@@ -23,7 +23,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
   @Query("SELECT new com.example.ordermanager.dashboard.dto.DashboardOrderDTO(o.id, c.name, "
       + "o.productName, o.quantity, o.totalAmount, o.poOrderNo, o.status, o.orderDate, "
       + "o.deliveryDate, o.orderNote) FROM Order o LEFT JOIN o.client c "
-      + "WHERE o.company.id = :companyId AND o.orderDate BETWEEN :startDate AND :endDate")
+      + "WHERE o.company.id = :companyId AND o.orderDate BETWEEN :startDate AND :endDate "
+      + "ORDER BY CASE WHEN o.createdAt IS NULL THEN 1 ELSE 0 END, o.createdAt DESC, o.id DESC")
   List<DashboardOrderDTO> findDashboardOrdersByCompanyIdAndOrderDateBetween(
       @Param("companyId") Long companyId, @Param("startDate") LocalDate startDate,
       @Param("endDate") LocalDate endDate);
@@ -50,6 +51,44 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
   Page<Order> searchOrders(@Param("companyId") Long companyId, @Param("search") String search,
       @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate,
       Pageable pageable);
+
+  /** Searches tenant orders without a date restriction, preserving stable creation ordering. */
+  @EntityGraph(attributePaths = {"company", "client"})
+  @Query("SELECT o FROM Order o LEFT JOIN o.client c WHERE o.company.id = :companyId "
+      + "AND (LOWER(o.productName) LIKE LOWER(CONCAT('%', :search, '%')) OR "
+      + "LOWER(o.poOrderNo) LIKE LOWER(CONCAT('%', :search, '%')) OR "
+      + "LOWER(COALESCE(c.name, '')) LIKE LOWER(CONCAT('%', :search, '%'))) "
+      + "ORDER BY CASE WHEN o.createdAt IS NULL THEN 1 ELSE 0 END, o.createdAt DESC, o.id DESC")
+  Page<Order> searchOrdersWithoutDate(@Param("companyId") Long companyId,
+      @Param("search") String search, Pageable pageable);
+
+  /** Lists all tenant orders with stable creation ordering and database pagination. */
+  @EntityGraph(attributePaths = {"company", "client"})
+  @Query("SELECT o FROM Order o WHERE o.company.id = :companyId "
+      + "ORDER BY CASE WHEN o.createdAt IS NULL THEN 1 ELSE 0 END, o.createdAt DESC, o.id DESC")
+  Page<Order> findAllByCompanyIdOrderByCreatedAt(@Param("companyId") Long companyId,
+      Pageable pageable);
+
+  /** Lists orders in an inclusive business-date range using deterministic creation ordering. */
+  @EntityGraph(attributePaths = {"company", "client"})
+  @Query("SELECT o FROM Order o WHERE o.company.id = :companyId "
+      + "AND o.orderDate BETWEEN :startDate AND :endDate "
+      + "ORDER BY CASE WHEN o.createdAt IS NULL THEN 1 ELSE 0 END, o.createdAt DESC, o.id DESC")
+  Page<Order> findOrdersByCompanyAndDateRange(@Param("companyId") Long companyId,
+      @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate,
+      Pageable pageable);
+
+  /** Searches tenant orders in an inclusive date range with deterministic creation ordering. */
+  @EntityGraph(attributePaths = {"company", "client"})
+  @Query("SELECT o FROM Order o LEFT JOIN o.client c WHERE o.company.id = :companyId "
+      + "AND o.orderDate BETWEEN :startDate AND :endDate "
+      + "AND (LOWER(o.productName) LIKE LOWER(CONCAT('%', :search, '%')) OR "
+      + "LOWER(o.poOrderNo) LIKE LOWER(CONCAT('%', :search, '%')) OR "
+      + "LOWER(COALESCE(c.name, '')) LIKE LOWER(CONCAT('%', :search, '%'))) "
+      + "ORDER BY CASE WHEN o.createdAt IS NULL THEN 1 ELSE 0 END, o.createdAt DESC, o.id DESC")
+  Page<Order> searchOrdersByDate(@Param("companyId") Long companyId,
+      @Param("search") String search, @Param("startDate") LocalDate startDate,
+      @Param("endDate") LocalDate endDate, Pageable pageable);
 
   @EntityGraph(attributePaths = {"company", "client", "orderItems", "orderItems.product"})
   Page<Order> findByCompanyIdAndOrderDateBetween(Long companyId, LocalDate startDate,

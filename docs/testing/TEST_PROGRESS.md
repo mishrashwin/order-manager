@@ -765,30 +765,30 @@ Notes
 - Historical authentication attempt: **Blocked** because `E2E_DB_USERNAME` and `E2E_DB_PASSWORD` were not configured in that execution. It was superseded by the successful Phase 1 validation summarized below.
 - See [`../branches/playwright_e2e-TESTING.md`](../branches/playwright_e2e-TESTING.md) for setup, scenarios, and final evidence.
 
-# 2026-12-06 ó Tenant-scoped edit form lookups
+# 2026-12-06 ÔøΩ Tenant-scoped edit form lookups
 - Closed direct-ID cross-tenant disclosure in Client, Product, and Vendor edit-form GET handlers by resolving the authenticated Company and querying through company-scoped service lookups.
 - Added owned/foreign controller regressions and scoped service lookup tests; user-facing edit form behavior and safe collection redirects are retained.
 - Historical note: validation results were pending when this entry was first written; later focused, standard, and guarded E2E results are recorded below.
 
-## Historical security-fix validation attempt ó browser result superseded below ó 2026-12-06
+## Historical security-fix validation attempt ÔøΩ browser result superseded below ÔøΩ 2026-12-06
 - Focused Client/Product/Vendor controller and service suite: **Pass**, 55 tests, 0 failures, 0 errors, 0 skipped (`mvn -s target/maven-settings-e2e.xml "-Dformatter.skip=true" "-Dtest=ClientControllerTest,ClientServiceTest,ProductControllerTest,VendorControllerTest,VendorServiceTest" test`).
 - Standard Maven suite: **Pass**, 420 tests, 0 failures, 0 errors, 3 skipped (`mvn -s target/maven-settings-e2e.xml "-Dformatter.skip=true" test`).
 - Guarded E2E profile: **Blocked**, dedicated E2E credentials are unset. The E2E database guard suite passed 6/6. Authentication E2E ran 5 test cases with 5 context-start errors before browser tests; the focused tenant edit E2E class ran 3 cases with 3 context-start errors. Spring attempted local PostgreSQL authentication as the unresolved literal `${E2E_DB_USERNAME}` and PostgreSQL rejected it before Flyway could acquire a connection. No test fixture SQL ran, and no database data/schema was changed. Set valid E2E-only credentials before rerunning.
 - E2E screenshots/traces: Not produced because Spring context startup failed before any browser test method ran.
 - Formatter: Maven reported `Formatting is skipped` in all runs (`-Dformatter.skip=true`); existing dirty `OrderController.java` content was preserved.
 
-## Historical E2E baseline before Phase 2 ó superseded
+## Historical E2E baseline before Phase 2 ÔøΩ superseded
 - Reported `mvn -Pe2e verify`: **BUILD SUCCESS**, authentication 5 passed, database safety guard 6 passed, tenant edit lookup security 3 passed; 14 total passed, 0 failures, 0 errors, 0 skipped.
 - This supersedes the earlier credential-blocked attempt recorded above. The latest run confirms the browser cases for owned and foreign direct Client, Product, and Vendor edit URLs passed.
 - The current shell environment does not provide `E2E_DB_USERNAME` or `E2E_DB_PASSWORD`; keep Phase 2 E2E execution gated on those values and the database guard.
 
-# Historical Phase 2 implementation and validation attempt ó superseded by final results below
+# Historical Phase 2 implementation and validation attempt ÔøΩ superseded by final results below
 - Added `CoreModulesReadOnlyE2EIT`: two populated tenants with USER/ADMIN accounts and a third empty tenant; 11 tenant-owned current records per core list plus historical orders; unique synthetic data only.
 - Browser scenarios cover dashboard/list navigation, Dashboard order search, Orders date filter, server search and pagination for Orders/Products/Clients/Vendors, empty states, tenant visibility on both page boundaries and searches, foreign Order direct URL behavior, and USER/ADMIN access differences. Existing direct Client/Product/Vendor edit URL security tests remain in the E2E suite.
 - Source inspection confirmed no separate read-only detail routes for these modules. Dashboard's Order Details modal depends on a CDN Bootstrap bundle blocked by the test network barrier; product Order links lead to edit forms. Both are deferred under the read-only/no-external-network boundary.
 - Phase 2 test sources compile successfully. Guard suite: 6 passed. Standard suite: 420 passed, 0 failures/errors, 3 skipped.
 - Historical Phase 2 attempt: focused and complete E2E verification were **Blocked/not run** because that shell had no `E2E_DB_USERNAME` or `E2E_DB_PASSWORD`. No other database was used. This attempt was superseded by the successful Phase 2 validation below.
-- Exact Phase 2 validation commands: `mvn -s target/maven-settings-e2e.xml -Pe2e "-Dformatter.skip=true" -DskipTests test-compile` ó Pass; `mvn -s target/maven-settings-e2e.xml -Pe2e "-Dit.test=E2EDatabaseGuardE2EIT" "-Dformatter.skip=true" verify` ó Pass, 6/6; `mvn -s target/maven-settings-e2e.xml "-Dformatter.skip=true" test` ó Pass, 420 tests, 0 failures/errors, 3 skipped.
+- Exact Phase 2 validation commands: `mvn -s target/maven-settings-e2e.xml -Pe2e "-Dformatter.skip=true" -DskipTests test-compile` ÔøΩ Pass; `mvn -s target/maven-settings-e2e.xml -Pe2e "-Dit.test=E2EDatabaseGuardE2EIT" "-Dformatter.skip=true" verify` ÔøΩ Pass, 6/6; `mvn -s target/maven-settings-e2e.xml "-Dformatter.skip=true" test` ÔøΩ Pass, 420 tests, 0 failures/errors, 3 skipped.
 - Focused and complete Phase 2 browser Maven commands were not started because the current process has no dedicated E2E credentials; no database connection was attempted during Phase 2 validation.
 
 # Phase 2 Playwright completion and open findings (2026-12-06)
@@ -800,8 +800,52 @@ Notes
 - Both findings are documented and remain open for separate review. Phase 2 implementation and validation are complete; warnings were not hidden or suppressed.
 
 
-## Final Playwright Phase 1/2 validation summary ó 2026-12-06
+## Final Playwright Phase 1/2 validation summary ÔøΩ 2026-12-06
 - Phase 1: authentication **5 passed**, database guard **6 passed**, combined E2E **11 passed**, 0 failures/errors/skips; standard suite **410 passed**, 0 failures/errors, 3 skipped.
 - Phase 2: focused Core Modules **4 passed**, combined E2E **18 passed**, 0 failures/errors/skips; standard suite **420 passed**, 0 failures/errors, 3 skipped.
 - git diff --check: **Pass**.
 - Results above are previously reported. No tests were rerun during this documentation update.
+
+# Dashboard and Orders filtering validation (2026-12-13)
+- Focused suite passed: `OrderControllerTest` 20/20, `OrderServiceTest` 31/31, `DashboardControllerTest` 5/5, `DashboardOrderProjectionRepositoryTest` 3/3; 59 passed, 0 failed/errors/skipped.
+- Exact command: `mvn '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' '-Dformatter.skip=true' '-Dtest=OrderControllerTest,OrderServiceTest,DashboardControllerTest,DashboardOrderProjectionRepositoryTest' test`.
+- PostgreSQL V40 migration/backfill test: not run (no disposable PostgreSQL target available); browser navigation state checks: not run.
+
+# Dashboard and Orders review fixes (2026-12-15)
+- Focused suite passed: `OrderControllerTest` 22/22, `OrderServiceTest` 31/31, `DashboardControllerTest` 5/5, `DashboardOrderProjectionRepositoryTest` 3/3; total 61 passed, 0 failures/errors/skips.
+- Exact command: `mvn '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' '-Dformatter.skip=true' '-Dtest=OrderControllerTest,OrderServiceTest,DashboardControllerTest,DashboardOrderProjectionRepositoryTest' test`.
+- Added Dashboard backend-default reset assertions, Orders invalid-filter fallback assertions, and Orders reset-search-preservation template assertions.
+- V40 was not changed or run. Historical `activity_at` timezone semantics are unverified. Disposable PostgreSQL procedure and fixture script: `docs/testing/V40_POSTGRES_VALIDATION.md`, `docs/testing/v40-fixtures.sql`.
+
+# Dashboard filter navigation Playwright regression (2026-12-16)
+- Reproduced before the fix: the custom Dashboard query returned the correct single historic order, but `orders-dashboard-filters` was null; Clients/Vendors navigation returned to `/dashboard` without query parameters and showed the backend default date inputs. Orders state was also absent from session storage.
+- Root cause: the shared persistence script was outside the `<nav th:fragment="unified-navbar">` root. Thymeleaf replaced the nav element only, omitting the sibling script from rendered pages.
+- Fix: moved the existing script inside the selected navbar fragment. No new state store or V40 change.
+- Playwright verification passed: 1 test, 0 failures/errors/skips. It verifies Clients and Vendors round trips, input values, displayed order, refresh, Orders filter round trip, distinct session keys, and Dashboard reset.
+- Exact command: `mvn '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' -Pe2e '-Dit.test=CoreModulesReadOnlyE2EIT#dashboardCustomRange_survivesClientsVendorsRefreshAndIndependentOrdersFilters' '-Dspring.jpa.open-in-view=true' '-Dformatter.skip=true' verify`.
+- The temporary `spring.jpa.open-in-view=true` test property bypasses an existing E2E-profile Orders template `LazyInitializationException` caused by `open-in-view=false`. No application or E2E properties file was changed. Running this route test without the override fails on `/orders` before its persistence assertions complete.
+- V40 remains unchanged and unapplied; its timezone evidence prerequisite remains outstanding.
+
+# Orders E2E coverage and malformed dates (2026-12-16)
+- Reviewed `order-manager_2026-12-16.zip` against the working Orders controller, repository, template, and E2E test source. The ZIP confirms malformed `LocalDate.parse` calls occur before the existing fallback; the ordering and pagination query logic already matches the requested behavior.
+- Fixed malformed date handling only: parse errors now enter the existing controller fallback and clear dates and search before the all-history query. No repository/service redesign, V40 edit, OSIV configuration change, or EntityGraph collection fetching.
+- Added Playwright coverage for Orders -> Clients/Vendors -> Orders, refresh, active filter controls/results, page-two date/search URL retention with 11 matching rows, stable `createdAt DESC NULLS LAST, id DESC` including equal/NULL timestamps, and malformed date fallback.
+- Focused Orders E2E: **2 passed, 0 failed/errors/skipped**. Command: `mvn '-Daether.syncContext.named.factory=noop' '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' -o -Pe2e '-Dit.test=CoreModulesReadOnlyE2EIT#ordersCustomFilters_surviveNavigationRefreshAndFilteredPagination+ordersCreationOrderingAndMalformedDates_areStableAndHandled' '-Dspring.jpa.open-in-view=true' '-Dformatter.skip=true' verify`.
+- Focused `OrderControllerTest`: **23 passed, 0 failed/errors/skipped**. Command: `mvn '-Daether.syncContext.named.factory=noop' '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' -o '-Dtest=OrderControllerTest' '-Dformatter.skip=true' test`.
+- Full class attempt (`-Dit.test=CoreModulesReadOnlyE2EIT`) ran 7 tests and failed two USER/ADMIN module-list row-count expectations (expected 10; observed 0 and 8) plus an initially ambiguous page-two selector. The selector was corrected and the focused two-test command passes afterward; the broader class was not rerun.
+- Both focused E2E commands used only the test-time `-Dspring.jpa.open-in-view=true` override; application and E2E profile configuration were not changed. V40 remains unchanged.
+
+# Orders Created On display (2026-12-16)
+- Confirmed the Orders list response is currently `Page<Order>` (no dedicated list DTO/projection). `createdAt` is already selected as a scalar with each paginated row; the template now displays that field without an added repository query, entity lookup, or association fetch.
+- Added a Created On table column using `dd MMM yyyy HH:mm`, matching existing application timestamp formatting for `OffsetDateTime`. The persisted `Order.createdAt` uses UTC; NULL legacy values render as `‚Äî`. The existing Order Date markup is unchanged. A muted ‚ÄúNewest first‚Äù cue appears below the Created On header.
+- Added controller template assertions and E2E assertions for non-NULL timestamp values, equal timestamps, and NULL values.
+- Controller/service tests: **55 passed, 0 failed/errors/skipped**. Command: `mvn '-Daether.syncContext.named.factory=noop' '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' -o '-Dtest=OrderControllerTest,OrderServiceTest' '-Dformatter.skip=true' test`.
+- Focused Orders E2E: **2 passed, 0 failed/errors/skipped**. Command: `mvn '-Daether.syncContext.named.factory=noop' '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' -o -Pe2e '-Dit.test=CoreModulesReadOnlyE2EIT#ordersCustomFilters_surviveNavigationRefreshAndFilteredPagination+ordersCreationOrderingAndMalformedDates_areStableAndHandled' '-Dspring.jpa.open-in-view=true' '-Dformatter.skip=true' verify`.
+- No README change was needed for this small Orders table display detail. No migration, repository/service code, Dashboard behavior, or OSIV settings changed.
+
+# Orders Created On IST display (2026-12-16)
+- Added `app.display.time-zone=${APP_DISPLAY_TIME_ZONE:Asia/Kolkata}` as the single configurable display-zone setting. `OrderCreatedAtDisplayFormatter` converts the existing UTC `OffsetDateTime` using `atZoneSameInstant` and explicit English formatting (`dd MMM yyyy, HH:mm 'IST'`); NULL returns `‚Äî`.
+- The template uses the formatter bean; its client-side sort value remains epoch milliseconds from the original instant. Repository queries, UTC ordering, pagination, filters, tenant isolation, and Dashboard behavior were not changed. V40 and database timestamps were not changed.
+- Formatter/controller/service suite: **58 passed, 0 failed/errors/skipped**. Command: `mvn '-Daether.syncContext.named.factory=noop' '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' -o '-Dtest=OrderCreatedAtDisplayFormatterTest,OrderControllerTest,OrderServiceTest' '-Dformatter.skip=true' test`.
+- Focused E2E: **1 passed, 0 failed/errors/skipped**. Command: `mvn '-Daether.syncContext.named.factory=noop' '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' -o -Pe2e '-Dit.test=CoreModulesReadOnlyE2EIT#ordersCreationOrderingAndMalformedDates_areStableAndHandled' '-Dspring.jpa.open-in-view=true' '-Duser.timezone=America/New_York' '-Dformatter.skip=true' verify`. It verifies UTC-sorted rows, timestamps rendered in IST across a date boundary, and NULL dashes with the JVM timezone set to New York.
+- `git diff --check`: passed. README unchanged; this display-only setting and behavior are documented in the branch guide and UI/backend rules.

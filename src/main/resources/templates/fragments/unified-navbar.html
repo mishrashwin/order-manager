@@ -33,14 +33,14 @@
                 <li class="nav-item">
                     <a class="nav-link"
                        th:classappend="${page == 'dashboard'} ? 'active'"
-                       th:href="@{/dashboard}">
+                       th:href="@{/dashboard}" data-filter-nav="dashboard">
                         <i class="bi bi-speedometer2"></i> Dashboard
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link"
                        th:classappend="${page == 'orders'} ? 'active'"
-                       th:href="@{/orders}">
+                       th:href="@{/orders}" data-filter-nav="orders">
                         <i class="bi bi-box-seam"></i> Orders
                     </a>
                 </li>
@@ -129,6 +129,43 @@
             </ul>
         </div>
     </div>
+<script>
+  (function () {
+    const keys = { '/dashboard': 'orders-dashboard-filters', '/orders': 'orders-list-filters' };
+    const currentPath = window.location.pathname;
+    const currentKey = keys[currentPath];
+    if (currentKey) {
+      const query = new URLSearchParams(window.location.search);
+      const reset = query.has('resetFilters');
+      const clearSearch = query.has('clearSearch');
+      query.delete('resetFilters');
+      query.delete('clearSearch');
+      if (reset) {
+        sessionStorage.removeItem(currentKey);
+      } else if (query.toString()) {
+        sessionStorage.setItem(currentKey, query.toString());
+      } else if (clearSearch) {
+        sessionStorage.setItem(currentKey, '');
+      } else {
+        const saved = sessionStorage.getItem(currentKey);
+        if (saved) {
+          window.location.replace(currentPath + '?' + saved);
+          return;
+        }
+      }
+    }
+    document.querySelectorAll('[data-filter-nav]').forEach(function (link) {
+      link.addEventListener('click', function (event) {
+        const target = new URL(link.href, window.location.origin);
+        const saved = sessionStorage.getItem(keys[target.pathname]);
+        if (saved && !target.search) {
+          event.preventDefault();
+          window.location.href = target.pathname + '?' + saved;
+        }
+      });
+    });
+  })();
+</script>
 </nav>
 
 </body>

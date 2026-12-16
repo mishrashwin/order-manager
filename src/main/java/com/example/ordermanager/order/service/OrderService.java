@@ -80,14 +80,20 @@ public class OrderService {
 
   public Page<Order> searchOrders(Long companyId, String search, LocalDate startDate,
       LocalDate endDate, Pageable pageable) {
-    LocalDate effectiveStart = startDate != null ? startDate : LocalDate.now().minusMonths(1);
-    LocalDate effectiveEnd = endDate != null ? endDate : LocalDate.now();
-
-    if (search == null || search.trim().isEmpty()) {
-      return orderRepository.findByCompanyIdAndOrderDateBetween(companyId, effectiveStart,
-          effectiveEnd, pageable);
+    if ((startDate == null) != (endDate == null)) {
+      throw new IllegalArgumentException("Enter both start and end dates, or clear both dates.");
     }
-    return orderRepository.searchOrders(companyId, search, effectiveStart, effectiveEnd, pageable);
+    if (startDate != null && startDate.isAfter(endDate)) {
+      throw new IllegalArgumentException("Start date must be on or before end date.");
+    }
+    boolean hasSearch = search != null && !search.trim().isEmpty();
+    if (startDate == null) {
+      return hasSearch ? orderRepository.searchOrdersWithoutDate(companyId, search.trim(), pageable)
+          : orderRepository.findAllByCompanyIdOrderByCreatedAt(companyId, pageable);
+    }
+    return hasSearch
+        ? orderRepository.searchOrdersByDate(companyId, search.trim(), startDate, endDate, pageable)
+        : orderRepository.findOrdersByCompanyAndDateRange(companyId, startDate, endDate, pageable);
   }
 
   public Order createOrder(Order order) {

@@ -40,9 +40,20 @@ public class DashboardController {
       @RequestParam(required = false) String endDate, Model model) {
     Long companyId = securityContextHelper.getCompanyIdFromContext();
 
-    LocalDate start =
-        startDate != null ? LocalDate.parse(startDate) : LocalDate.now().minusMonths(1);
-    LocalDate end = endDate != null ? LocalDate.parse(endDate) : LocalDate.now();
+    boolean hasStart = startDate != null && !startDate.isBlank();
+    boolean hasEnd = endDate != null && !endDate.isBlank();
+    LocalDate start = hasStart ? LocalDate.parse(startDate) : LocalDate.now().minusMonths(1);
+    LocalDate end = hasEnd ? LocalDate.parse(endDate) : LocalDate.now();
+    if (hasStart != hasEnd) {
+      model.addAttribute("filterError", "Enter both start and end dates, or clear both dates.");
+      start = LocalDate.now().minusMonths(1);
+      end = LocalDate.now();
+    }
+    if (start.isAfter(end)) {
+      model.addAttribute("filterError", "Start date must be on or before end date.");
+      start = LocalDate.now().minusMonths(1);
+      end = LocalDate.now();
+    }
 
     List<OrderStatus> statuses = Arrays.asList(OrderStatus.values());
     model.addAttribute("statuses", statuses);

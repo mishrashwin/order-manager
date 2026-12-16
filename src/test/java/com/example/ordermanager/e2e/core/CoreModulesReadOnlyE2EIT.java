@@ -3,6 +3,7 @@ package com.example.ordermanager.e2e.core;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 import com.example.ordermanager.OrderManagerApplication;
 import com.example.ordermanager.e2e.E2EDatabaseGuard;
@@ -12,6 +13,7 @@ import com.example.ordermanager.e2e.pages.LoginPage;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.options.AriaRole;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -138,6 +140,322 @@ class CoreModulesReadOnlyE2EIT extends PlaywrightTestBase {
         page.locator(".order-card").getAttribute("data-po-order-no"));
   }
 
+  /** Reproduces and guards Dashboard filter persistence across module navigation and refresh. */
+  @Test
+  void dashboardCustomRange_survivesClientsVendorsRefreshAndIndependentOrdersFilters() {
+    login(userTenant);
+    String customDate = userTenant.historicOrderDate.toString();
+
+    page.locator("#startDate").fill(customDate);
+    page.locator("#endDate").fill(customDate);
+    page.getByTitle("Apply Date Filter").click();
+    page.waitForFunction(
+        "date => new URL(window.location.href).searchParams.get('startDate') === date "
+            + "&& new URL(window.location.href).searchParams.get('endDate') === date",
+        customDate);
+    page.waitForFunction("() => sessionStorage.getItem('orders-dashboard-filters') !== null");
+    String customDashboardUrl = page.url();
+    String dashboardStorageAfterApply =
+        (String) page.evaluate("sessionStorage.getItem('orders-dashboard-filters')");
+    boolean dashboardPersistenceScriptIncluded =
+        (Boolean) page.evaluate("Array.from(document.scripts).some(script => "
+            + "script.textContent.includes('orders-dashboard-filters'))");
+    int customDashboardOrderCount = page.locator(".order-card").count();
+    String customDashboardStart = page.locator("#startDate").inputValue();
+    String customDashboardEnd = page.locator("#endDate").inputValue();
+
+    page.getByRole(AriaRole.LINK,
+        new com.microsoft.playwright.Page.GetByRoleOptions().setName("Clients")).click();
+    String clientsUrl = page.url();
+    String dashboardStorageOnClients =
+        (String) page.evaluate("sessionStorage.getItem('orders-dashboard-filters')");
+    page.getByRole(AriaRole.LINK,
+        new com.microsoft.playwright.Page.GetByRoleOptions().setName("Dashboard")).click();
+    String dashboardAfterClientsUrl = page.url();
+    String dashboardAfterClientsStart = page.locator("#startDate").inputValue();
+    String dashboardAfterClientsEnd = page.locator("#endDate").inputValue();
+    boolean historicOrderAfterClients =
+        page.locator(".order-card").count() == 1 && userTenant.historicOrderSearchValue
+            .equals(page.locator(".order-card").first().getAttribute("data-po-order-no"));
+
+    page.getByRole(AriaRole.LINK,
+        new com.microsoft.playwright.Page.GetByRoleOptions().setName("Vendors")).click();
+    String vendorsUrl = page.url();
+    String dashboardStorageOnVendors =
+        (String) page.evaluate("sessionStorage.getItem('orders-dashboard-filters')");
+    page.getByRole(AriaRole.LINK,
+        new com.microsoft.playwright.Page.GetByRoleOptions().setName("Dashboard")).click();
+    String dashboardAfterVendorsUrl = page.url();
+    String dashboardAfterVendorsStart = page.locator("#startDate").inputValue();
+    String dashboardAfterVendorsEnd = page.locator("#endDate").inputValue();
+    boolean historicOrderAfterVendors =
+        page.locator(".order-card").count() == 1 && userTenant.historicOrderSearchValue
+            .equals(page.locator(".order-card").first().getAttribute("data-po-order-no"));
+
+    page.reload();
+    String dashboardAfterRefreshUrl = page.url();
+    String dashboardStorageAfterRefresh =
+        (String) page.evaluate("sessionStorage.getItem('orders-dashboard-filters')");
+    String dashboardAfterRefreshStart = page.locator("#startDate").inputValue();
+    String dashboardAfterRefreshEnd = page.locator("#endDate").inputValue();
+    boolean historicOrderAfterRefresh =
+        page.locator(".order-card").count() == 1 && userTenant.historicOrderSearchValue
+            .equals(page.locator(".order-card").first().getAttribute("data-po-order-no"));
+
+    page.getByRole(AriaRole.LINK,
+        new com.microsoft.playwright.Page.GetByRoleOptions().setName("Orders")).click();
+    LocalDate today = LocalDate.now();
+    page.locator("#startDate").fill(today.toString());
+    page.locator("#endDate").fill(today.toString());
+    page.getByTitle("Apply Date Filter").click();
+    page.locator(".om-list-toolbar form.d-flex input[name='search']")
+        .fill(userTenant.orderSearchValue);
+    page.getByRole(AriaRole.BUTTON,
+        new com.microsoft.playwright.Page.GetByRoleOptions().setName("Search")).click();
+    String ordersUrl = page.url();
+    String ordersStorage = (String) page.evaluate("sessionStorage.getItem('orders-list-filters')");
+    boolean ordersFilterVisible = today.toString().equals(page.locator("#startDate").inputValue())
+        && today.toString().equals(page.locator("#endDate").inputValue())
+        && userTenant.orderSearchValue
+            .equals(page.locator(".om-list-toolbar form.d-flex input[name='search']").inputValue());
+
+    page.getByRole(AriaRole.LINK,
+        new com.microsoft.playwright.Page.GetByRoleOptions().setName("Dashboard")).click();
+    String dashboardAfterOrdersUrl = page.url();
+    String dashboardAfterOrdersStart = page.locator("#startDate").inputValue();
+    String dashboardAfterOrdersEnd = page.locator("#endDate").inputValue();
+    boolean historicOrderAfterOrders =
+        page.locator(".order-card").count() == 1 && userTenant.historicOrderSearchValue
+            .equals(page.locator(".order-card").first().getAttribute("data-po-order-no"));
+
+    page.getByRole(AriaRole.LINK,
+        new com.microsoft.playwright.Page.GetByRoleOptions().setName("Orders")).click();
+    String ordersAfterDashboardUrl = page.url();
+    boolean ordersFilterAfterDashboard =
+        today.toString().equals(page.locator("#startDate").inputValue())
+            && today.toString().equals(page.locator("#endDate").inputValue())
+            && userTenant.orderSearchValue.equals(
+                page.locator(".om-list-toolbar form.d-flex input[name='search']").inputValue());
+    page.getByRole(AriaRole.LINK,
+        new com.microsoft.playwright.Page.GetByRoleOptions().setName("Dashboard")).click();
+    String dashboardAfterOrdersReturnUrl = page.url();
+    String dashboardStorageAfterOrdersReturn =
+        (String) page.evaluate("sessionStorage.getItem('orders-dashboard-filters')");
+    String dashboardAfterOrdersReturnStart = page.locator("#startDate").inputValue();
+    String dashboardAfterOrdersReturnEnd = page.locator("#endDate").inputValue();
+
+    page.getByTitle("Reset Date Range").click();
+    String dashboardAfterResetUrl = page.url();
+    String dashboardStorageAfterReset =
+        (String) page.evaluate("sessionStorage.getItem('orders-dashboard-filters')");
+    String defaultStart = LocalDate.now().minusMonths(1).toString();
+    String defaultEnd = today.toString();
+
+    assertAll("Dashboard and Orders filter persistence",
+        () -> assertTrue(
+            customDashboardUrl.contains("startDate=" + customDate)
+                && customDashboardUrl.contains("endDate=" + customDate),
+            "custom dashboard URL: " + customDashboardUrl),
+        () -> assertTrue(
+            dashboardStorageAfterApply != null
+                && dashboardStorageAfterApply.contains("startDate=" + customDate),
+            "dashboard storage after apply: " + dashboardStorageAfterApply),
+        () -> assertTrue(dashboardPersistenceScriptIncluded,
+            "the navbar persistence script must be present in the rendered fragment"),
+        () -> assertEquals(1, customDashboardOrderCount),
+        () -> assertEquals(customDate, customDashboardStart),
+        () -> assertEquals(customDate, customDashboardEnd),
+        () -> assertTrue(clientsUrl.endsWith("/clients"), "Clients URL: " + clientsUrl),
+        () -> assertTrue(
+            dashboardStorageOnClients != null
+                && dashboardStorageOnClients.contains("startDate=" + customDate),
+            "dashboard storage on Clients: " + dashboardStorageOnClients),
+        () -> assertTrue(dashboardAfterClientsUrl.contains("startDate=" + customDate),
+            "Dashboard URL after Clients: " + dashboardAfterClientsUrl),
+        () -> assertEquals(customDate, dashboardAfterClientsStart),
+        () -> assertEquals(customDate, dashboardAfterClientsEnd),
+        () -> assertTrue(historicOrderAfterClients),
+        () -> assertTrue(vendorsUrl.endsWith("/vendors"), "Vendors URL: " + vendorsUrl),
+        () -> assertTrue(
+            dashboardStorageOnVendors != null
+                && dashboardStorageOnVendors.contains("startDate=" + customDate),
+            "dashboard storage on Vendors: " + dashboardStorageOnVendors),
+        () -> assertTrue(dashboardAfterVendorsUrl.contains("startDate=" + customDate),
+            "Dashboard URL after Vendors: " + dashboardAfterVendorsUrl),
+        () -> assertEquals(customDate, dashboardAfterVendorsStart),
+        () -> assertEquals(customDate, dashboardAfterVendorsEnd),
+        () -> assertTrue(historicOrderAfterVendors),
+        () -> assertTrue(dashboardAfterRefreshUrl.contains("startDate=" + customDate),
+            "Dashboard URL after refresh: " + dashboardAfterRefreshUrl),
+        () -> assertTrue(
+            dashboardStorageAfterRefresh != null
+                && dashboardStorageAfterRefresh.contains("startDate=" + customDate),
+            "dashboard storage after refresh: " + dashboardStorageAfterRefresh),
+        () -> assertEquals(customDate, dashboardAfterRefreshStart),
+        () -> assertEquals(customDate, dashboardAfterRefreshEnd),
+        () -> assertTrue(historicOrderAfterRefresh),
+        () -> assertTrue(ordersUrl.contains("search=" + userTenant.orderSearchValue)
+            && ordersUrl.contains("startDate=" + today), "Orders URL: " + ordersUrl),
+        () -> assertTrue(ordersStorage != null && ordersStorage.contains("search="),
+            "Orders storage: " + ordersStorage),
+        () -> assertTrue(
+            ordersStorage != null && !ordersStorage.contains("startDate=" + customDate),
+            "Orders state must not contain Dashboard's custom range: " + ordersStorage),
+        () -> assertTrue(ordersFilterVisible),
+        () -> assertTrue(dashboardAfterOrdersUrl.contains("startDate=" + customDate),
+            "Dashboard URL after Orders: " + dashboardAfterOrdersUrl),
+        () -> assertEquals(customDate, dashboardAfterOrdersStart),
+        () -> assertEquals(customDate, dashboardAfterOrdersEnd),
+        () -> assertTrue(historicOrderAfterOrders),
+        () -> assertTrue(
+            ordersAfterDashboardUrl.contains("startDate=" + today)
+                && ordersAfterDashboardUrl.contains("search=" + userTenant.orderSearchValue),
+            "Orders URL after Dashboard navigation: " + ordersAfterDashboardUrl),
+        () -> assertTrue(ordersFilterAfterDashboard),
+        () -> assertTrue(dashboardAfterOrdersReturnUrl.contains("startDate=" + customDate),
+            "Dashboard URL after returning from Orders: " + dashboardAfterOrdersReturnUrl),
+        () -> assertTrue(
+            dashboardStorageAfterOrdersReturn != null
+                && dashboardStorageAfterOrdersReturn.contains("startDate=" + customDate),
+            "Dashboard storage after returning from Orders: " + dashboardStorageAfterOrdersReturn),
+        () -> assertEquals(customDate, dashboardAfterOrdersReturnStart),
+        () -> assertEquals(customDate, dashboardAfterOrdersReturnEnd),
+        () -> assertEquals(baseUrl + "/dashboard", dashboardAfterResetUrl),
+        () -> assertEquals(null, dashboardStorageAfterReset),
+        () -> assertEquals(defaultStart, page.locator("#startDate").inputValue()),
+        () -> assertEquals(defaultEnd, page.locator("#endDate").inputValue()));
+  }
+
+  /** Verifies Orders filters survive refresh, module navigation, and a filtered second page. */
+  @Test
+  void ordersCustomFilters_surviveNavigationRefreshAndFilteredPagination() {
+    login(userTenant);
+    page.getByRole(AriaRole.LINK,
+        new com.microsoft.playwright.Page.GetByRoleOptions().setName("Orders")).click();
+    String today = LocalDate.now().toString();
+    String search = userTenant.orderSearchValue.substring(0,
+        userTenant.orderSearchValue.lastIndexOf('-') + 1);
+
+    page.locator("#startDate").fill(today);
+    page.locator("#endDate").fill(today);
+    page.getByTitle("Apply Date Filter").click();
+    page.locator(".om-list-toolbar form.d-flex input[name='search']").fill(search);
+    page.getByRole(AriaRole.BUTTON,
+        new com.microsoft.playwright.Page.GetByRoleOptions().setName("Search")).click();
+    page.waitForFunction(
+        "value => new URL(window.location.href).searchParams.get('search') === value", search);
+
+    Locator rows = page.locator("table.unified-table tbody tr");
+    assertEquals(PAGE_SIZE, rows.count());
+    assertTrue(page.url().contains("startDate=" + today));
+    assertTrue(page.url().contains("endDate=" + today));
+    assertTrue(page.url().contains("search=" + search));
+
+    page.locator("nav[aria-label='Order pagination']").getByRole(AriaRole.LINK,
+        new Locator.GetByRoleOptions().setName("2").setExact(true)).click();
+    String pageTwoUrl = page.url();
+    assertTrue(pageTwoUrl.contains("page=1"));
+    assertTrue(pageTwoUrl.contains("startDate=" + today));
+    assertTrue(pageTwoUrl.contains("endDate=" + today));
+    assertTrue(pageTwoUrl.contains("search=" + search));
+    assertEquals(1, rows.count());
+    assertTrue(rows.first().innerText().contains(userTenant.orderSearchValue));
+    assertEquals(today, page.locator("#startDate").inputValue());
+    assertEquals(today, page.locator("#endDate").inputValue());
+    assertEquals(search,
+        page.locator(".om-list-toolbar form.d-flex input[name='search']").inputValue());
+
+    page.reload();
+    String refreshedUrl = page.url();
+    assertTrue(refreshedUrl.contains("page=1"));
+    assertEquals(today, page.locator("#startDate").inputValue());
+    assertEquals(today, page.locator("#endDate").inputValue());
+    assertEquals(search,
+        page.locator(".om-list-toolbar form.d-flex input[name='search']").inputValue());
+    assertEquals(1, rows.count());
+    assertTrue(rows.first().innerText().contains(userTenant.orderSearchValue));
+
+    page.getByRole(AriaRole.LINK,
+        new com.microsoft.playwright.Page.GetByRoleOptions().setName("Clients")).click();
+    page.getByRole(AriaRole.LINK,
+        new com.microsoft.playwright.Page.GetByRoleOptions().setName("Orders")).click();
+    String afterClientsUrl = page.url();
+    assertOrdersFiltersVisible(today, search, 1);
+
+    page.getByRole(AriaRole.LINK,
+        new com.microsoft.playwright.Page.GetByRoleOptions().setName("Vendors")).click();
+    page.getByRole(AriaRole.LINK,
+        new com.microsoft.playwright.Page.GetByRoleOptions().setName("Orders")).click();
+    String afterVendorsUrl = page.url();
+    assertOrdersFiltersVisible(today, search, 1);
+
+    assertAll("Orders filter persistence and pagination",
+        () -> assertTrue(afterClientsUrl.contains("startDate=" + today)
+            && afterClientsUrl.contains("search=" + search), afterClientsUrl),
+        () -> assertTrue(afterVendorsUrl.contains("startDate=" + today)
+            && afterVendorsUrl.contains("search=" + search), afterVendorsUrl),
+        () -> assertTrue(pageTwoUrl.contains("page=1"), pageTwoUrl),
+        () -> assertTrue(refreshedUrl.contains("page=1"), refreshedUrl));
+  }
+
+  /** Verifies deterministic creation ordering and graceful malformed date handling. */
+  @Test
+  void ordersCreationOrderingAndMalformedDates_areStableAndHandled() {
+    login(userTenant);
+    Long companyId = jdbcTemplate.queryForObject(
+        "SELECT company_id FROM users WHERE username = ?", Long.class, userTenant.username);
+    String marker = "E2E-SORT-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+    List<String> expectedOrder = new ArrayList<>();
+    List<Long> ids = new ArrayList<>();
+    String[] labels = {"OLDER", "TIE-FIRST", "TIE-SECOND", "NEWEST", "NULL-FIRST", "NULL-LAST"};
+    for (String label : labels) {
+      String poOrderNo = marker + "-" + label;
+      ids.add(insertOrder(companyId, null, "Sort fixture", poOrderNo, LocalDate.now()));
+      expectedOrder.add(poOrderNo);
+    }
+    jdbcTemplate.update("UPDATE orders SET created_at = ? WHERE id = ?",
+        OffsetDateTime.parse("2026-02-01T20:45:00Z"), ids.get(0));
+    jdbcTemplate.update("UPDATE orders SET created_at = ? WHERE id = ?",
+        OffsetDateTime.parse("2026-02-02T00:00:00Z"), ids.get(1));
+    jdbcTemplate.update("UPDATE orders SET created_at = ? WHERE id = ?",
+        OffsetDateTime.parse("2026-02-02T00:00:00Z"), ids.get(2));
+    jdbcTemplate.update("UPDATE orders SET created_at = ? WHERE id = ?",
+        OffsetDateTime.parse("2026-02-03T00:00:00Z"), ids.get(3));
+
+    page.navigate(baseUrl + "/orders?search=" + marker);
+    List<String> actualOrder = page.locator("table.unified-table tbody tr td:nth-child(3)")
+        .allTextContents();
+    assertEquals(List.of(expectedOrder.get(3), expectedOrder.get(2), expectedOrder.get(1),
+        expectedOrder.get(0), expectedOrder.get(5), expectedOrder.get(4)), actualOrder);
+    List<String> createdOnValues = page.locator("table.unified-table tbody tr td:nth-child(8)")
+        .allTextContents();
+    assertEquals(List.of("03 Feb 2026, 05:30 IST", "02 Feb 2026, 05:30 IST",
+        "02 Feb 2026, 05:30 IST", "02 Feb 2026, 02:15 IST", "—", "—"), createdOnValues);
+
+    page.navigate(baseUrl + "/orders?startDate=not-a-date&endDate=2026-02-03&search=" + marker);
+    assertTrue(page.locator("[role='alert']").innerText().contains("yyyy-MM-dd"));
+    assertEquals("", page.locator("#startDate").inputValue());
+    assertEquals("", page.locator("#endDate").inputValue());
+    assertEquals("", page.locator(".om-list-toolbar form.d-flex input[name='search']")
+        .inputValue());
+    assertTrue(page.locator("body").innerText().contains("Total Orders:"));
+    assertEquals(PAGE_SIZE, page.locator("table.unified-table tbody tr").count());
+    assertEquals(userTenant.orderIds.size() + 1 + ids.size(),
+        Integer.parseInt(page.locator(".unified-card-body p strong").innerText()));
+    assertFalse(page.locator("body").innerText().contains(adminTenant.orderSearchValue));
+  }
+
+  /** Checks restored Orders controls and the expected count on the first filtered page. */
+  private void assertOrdersFiltersVisible(String date, String search, int expectedRows) {
+    assertEquals(date, page.locator("#startDate").inputValue());
+    assertEquals(date, page.locator("#endDate").inputValue());
+    assertEquals(search,
+        page.locator(".om-list-toolbar form.d-flex input[name='search']").inputValue());
+    Locator rows = page.locator("table.unified-table tbody tr");
+    assertEquals(expectedRows, rows.count());
+    assertTrue(rows.allTextContents().stream().allMatch(row -> row.contains(search)));
+  }
+
   /** Logs in through the actual CSRF-protected form for one synthetic tenant account. */
   private void login(TenantFixture tenant) {
     LoginPage loginPage = new LoginPage(page);
@@ -189,8 +507,8 @@ class CoreModulesReadOnlyE2EIT extends PlaywrightTestBase {
         page.locator(tableSelector).innerText().contains(otherTenant.moduleMarkerPrefix(navLabel)));
 
     page.navigate(baseUrl + path);
-    Locator searchInput = page.locator("form[method='get'][action='" + path
-        + "'] input[type='text'][name='search']");
+    Locator searchInput =
+        page.locator("form[method='get'][action='" + path + "'] input[type='text'][name='search']");
     assertTrue(searchInput.isVisible());
     searchInput.fill(tenant.searchValue(navLabel));
     page.getByRole(AriaRole.BUTTON,
