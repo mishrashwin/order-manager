@@ -49,24 +49,46 @@ public class ClientService {
     return clientRepository.findById(id).orElse(null);
   }
 
+  /** Finds a Client only when it belongs to the authenticated Company's records. */
+  public Client getClientByIdAndCompanyId(Long id, Long companyId) {
+    return clientRepository.findByIdAndCompanyId(id, companyId).orElse(null);
+  }
+
   public void saveClientWithCompany(Client client, Long companyId) {
     Company company =
         companyService.getCompanyById(companyId).orElseThrow(() -> new IllegalArgumentException(
             "Company not found. Cannot create client without a company."));
 
-    client.setCompany(company);
-
-    if (client.getName() != null) {
-      client.setName(client.getName().toUpperCase());
-    }
-    if (client.getContactPerson() != null) {
-      client.setContactPerson(helper.toTitleCase(client.getContactPerson()));
+    // Updates apply form fields to a record already proven to belong to this Company.
+    Client target = client;
+    if (client.getId() != null) {
+      target = clientRepository.findByIdAndCompanyId(client.getId(), companyId).orElseThrow(
+          () -> new IllegalArgumentException("Client is not available for this company."));
     }
 
-    client.setPhone(
-        PhoneNumberUtils.normalizeOptionalInternational(client.getPhone(), "Client Phone No"));
+    String normalizedPhone =
+        PhoneNumberUtils.normalizeOptionalInternational(client.getPhone(), "Client Phone No");
 
-    clientRepository.save(client);
+    if (client.getId() != null) {
+      target.setName(client.getName());
+      target.setContactPerson(client.getContactPerson());
+      target.setEmail(client.getEmail());
+      target.setPhone(client.getPhone());
+      target.setAddress(client.getAddress());
+    } else {
+      target.setCompany(company);
+    }
+
+    if (target.getName() != null) {
+      target.setName(target.getName().toUpperCase());
+    }
+    if (target.getContactPerson() != null) {
+      target.setContactPerson(helper.toTitleCase(target.getContactPerson()));
+    }
+
+    target.setPhone(normalizedPhone);
+
+    clientRepository.save(target);
   }
 
   public void deleteClient(Long id) {

@@ -427,3 +427,8 @@ If any guideline is violated:
 - When a server-rendered fragment is inserted with `innerHTML`, do not rely on scripts inside that fragment for pagination or other event handling; those scripts do not execute. Bind delegated handlers from the persistent parent page and fetch the next fragment into the existing styled container.
 - For paginated tables with a continuous serial-number column, calculate each number from the zero-based page offset, page size, and row index so numbering continues across pages.
 - Search on a server-paginated AJAX list must be handled by the persistent parent and sent to the server before pagination. Do not apply the generic table utility's current-page-only filter to that search input.
+
+## Page-scoped settings reads
+- For settings loaded by a page modal, retain a successful response in page-level JavaScript memory and share an in-flight request so repeated or rapid openings do not repeat the same read.
+- Do not cache a failed response; later openings must be able to retry. After a successful save, replace or invalidate the page cache from the submitted values. A failed save must leave the last successful cache intact.
+- Keep tenant-specific settings out of persistent browser storage unless a separately reviewed design establishes tenant-safe keys, expiration, and invalidation.

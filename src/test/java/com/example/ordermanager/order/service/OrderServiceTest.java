@@ -19,6 +19,7 @@ import com.example.ordermanager.order.entity.Order;
 import com.example.ordermanager.order.entity.OrderItem;
 import com.example.ordermanager.order.entity.OrderStatus;
 import com.example.ordermanager.order.repository.OrderRepository;
+import com.example.ordermanager.product.entity.Product;
 import com.example.ordermanager.company.service.CompanyService;
 import com.example.ordermanager.utils.Helper;
 import java.time.LocalDate;
@@ -403,6 +404,58 @@ class OrderServiceTest {
     assertThat(savedOrder.getProductName()).isEqualTo("Steel Rod, Cement");
     assertThat(savedOrder.getCompany()).isEqualTo(company);
     assertThat(savedOrder.getCustomerName()).isEqualTo("ALPHA");
+  }
+
+  /** Applies a submitted pre-GST rate with 5% tax and retains the inclusive order total. */
+  @Test
+  void createOrderWithCompany_fivePercentGstUsesSubmittedPreGstPrice() {
+    Company company = new Company();
+    company.setId(5L);
+    Product product = new Product();
+    product.setGstPercentage(new java.math.BigDecimal("5.00"));
+    Order order = new Order();
+    OrderItem line = item(order, "Widget", 2, 100.0);
+    line.setProduct(product);
+    line.setPreGstUnitPrice(new java.math.BigDecimal("100.00"));
+    order.getOrderItems().add(line);
+    when(companyService.getCompanyById(5L)).thenReturn(java.util.Optional.of(company));
+    when(helper.toTitleCase("Widget")).thenReturn("Widget");
+    when(orderRepository.save(any(Order.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    Order saved = orderService.createOrderWithCompany(order, 5L);
+
+    assertThat(saved.getOrderItems().get(0).getPreGstUnitPrice()).isEqualByComparingTo("100.00");
+    assertThat(saved.getOrderItems().get(0).getGstInclusiveUnitPrice())
+        .isEqualByComparingTo("105.00");
+    assertThat(saved.getTotalAmount()).isEqualTo(210.0);
+  }
+
+  /** Captures the current catalog rate behavior when it changed after a legacy order was saved. */
+  @Test
+  void patchOrderForCompany_changedProductGstRateRecalculatesInclusiveTotal() {
+    Company company = new Company();
+    company.setId(5L);
+    Product product = new Product();
+    product.setGstPercentage(new java.math.BigDecimal("10.00"));
+    Order existing = new Order();
+    existing.setId(12L);
+    existing.setCompany(company);
+    Order update = new Order();
+    OrderItem line = item(update, "Widget", 1, 105.0);
+    line.setProduct(product);
+    line.setPreGstUnitPrice(new java.math.BigDecimal("100.00"));
+    update.getOrderItems().add(line);
+    when(orderRepository.findByIdAndCompanyId(12L, 5L)).thenReturn(java.util.Optional.of(existing));
+    when(helper.toTitleCase("Widget")).thenReturn("Widget");
+    when(orderRepository.save(any(Order.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    Order saved = orderService.patchOrderForCompany(12L, update, 5L);
+
+    assertThat(saved.getOrderItems().get(0).getGstInclusiveUnitPrice())
+        .isEqualByComparingTo("110.00");
+    assertThat(saved.getTotalAmount()).isEqualTo(110.0);
   }
 
   @Test

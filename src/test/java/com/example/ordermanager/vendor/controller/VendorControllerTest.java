@@ -334,6 +334,36 @@ class VendorControllerTest {
         securityContextHelper, passwordVerificationService, idempotencyService);
   }
 
+  /** Preserves the edit form for a Vendor returned by the tenant-scoped lookup. */
+  @Test
+  void editVendor_ownedRecordUsesTenantScopedLookupAndKeepsEditForm() {
+    Vendor vendor = new Vendor();
+    vendor.setId(11L);
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
+    when(vendorService.getVendorByIdAndCompanyId(11L, 5L)).thenReturn(vendor);
+    Model model = new ConcurrentModel();
+
+    String view = vendorController.editVendor(11L, "/products", model);
+
+    assertThat(view).isEqualTo("vendors/form");
+    assertThat(model.getAttribute("vendor")).isSameAs(vendor);
+    assertThat(model.getAttribute("returnTo")).isEqualTo("/products");
+    verify(vendorService).getVendorByIdAndCompanyId(11L, 5L);
+  }
+
+  /** Redirects foreign Vendor IDs without placing their data in the form model. */
+  @Test
+  void editVendor_foreignRecordRedirectsWithoutRenderingRecord() {
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
+    when(vendorService.getVendorByIdAndCompanyId(22L, 5L)).thenReturn(null);
+    Model model = new ConcurrentModel();
+
+    String view = vendorController.editVendor(22L, null, model);
+
+    assertThat(view).isEqualTo("redirect:/vendors");
+    assertThat(model.getAttribute("vendor")).isNull();
+  }
+
   /** Returns the dedicated vendor upload management view without invoking upload business logic. */
   @Test
   void vendorUploadManagementPage_returnsDedicatedTemplate() {

@@ -93,10 +93,16 @@ public class ClientController {
     return message != null && message.toLowerCase().contains("phone");
   }
 
+  /** Loads an edit form only for a Client owned by the authenticated Company. */
   @GetMapping("/edit/{id}")
   public String editClient(@PathVariable Long id, @RequestParam(required = false) String returnTo,
       Model model) {
-    model.addAttribute("client", clientService.getClientById(id));
+    Long companyId = securityContextHelper.getCompanyIdFromContext();
+    Client client = clientService.getClientByIdAndCompanyId(id, companyId);
+    if (client == null) {
+      return "redirect:/clients";
+    }
+    model.addAttribute("client", client);
     model.addAttribute("returnTo", sanitizeReturnTo(returnTo));
     return "clients/form";
   }

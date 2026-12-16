@@ -2,7 +2,10 @@ package com.example.ordermanager.order.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.example.ordermanager.order.entity.OrderItem;
+import com.example.ordermanager.product.entity.Product;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,12 +44,57 @@ class OrderFormTemplateTest {
     assertThat(template).contains("name=\"itemQuantities\" min=\"1\" placeholder=\"Qty\" required");
     assertThat(template).contains(
         "name=\"itemPreGstUnitPrices\" step=\"0.01\" min=\"0\" placeholder=\"Unit Price\" required");
+    assertThat(template).contains("item.editablePreGstUnitPrice");
+    assertThat(template).contains("item.gstInclusiveUnitPrice != null ? ");
     assertThat(template).contains("id=\"orderSubmitBtn\"");
     assertThat(template).contains(
         "submitButton.disabled = !(areMandatoryOrderFieldsFilled() && validateOrderDatesOnClient())");
     assertThat(template).doesNotContain("th:field=\"*{quantity}\" min=\"1\" required");
     assertThat(template)
         .doesNotContain("th:field=\"*{totalAmount}\" step=\"0.01\" min=\"0\" required");
+  }
+
+  /** Reconstructs a legacy line's base price from its stored inclusive unit price. */
+  @Test
+  void legacyOrderItem_withoutStoredPreGstPriceUsesCurrentProductGst() {
+    Product product = productWithGst("5.00");
+    OrderItem item = legacyItem(product, 105.0);
+
+    assertThat(item.getEditablePreGstUnitPrice()).isEqualByComparingTo("100.00");
+  }
+
+  /** Shows that a catalog GST change alters reconstruction because historical GST is not stored. */
+  @Test
+  void legacyOrderItem_changedProductGstChangesReconstructedBasePrice() {
+    Product product = productWithGst("10.00");
+    OrderItem item = legacyItem(product, 105.0);
+
+    assertThat(item.getEditablePreGstUnitPrice()).isEqualByComparingTo("95.45");
+  }
+
+  /** Uses the inclusive legacy price unchanged when Product GST is zero or missing. */
+  @Test
+  void legacyOrderItem_zeroOrMissingGstUsesInclusiveUnitPriceAsBase() {
+    assertThat(legacyItem(productWithGst("0.00"), 80.0).getEditablePreGstUnitPrice())
+        .isEqualByComparingTo("80.00");
+    assertThat(legacyItem(productWithGst(null), 80.0).getEditablePreGstUnitPrice())
+        .isEqualByComparingTo("80.00");
+  }
+
+  /** Creates a Product fixture with the given current GST rate. */
+  private Product productWithGst(String gst) {
+    Product product = new Product();
+    product.setGstPercentage(gst == null ? null : new BigDecimal(gst));
+    return product;
+  }
+
+  /** Creates a legacy item with no pre-GST snapshot and a stored inclusive unit price. */
+  private OrderItem legacyItem(Product product, double inclusivePrice) {
+    OrderItem item = new OrderItem();
+    item.setProduct(product);
+    item.setUnitPrice(inclusivePrice);
+    item.setQuantity(1);
+    return item;
   }
 }
 

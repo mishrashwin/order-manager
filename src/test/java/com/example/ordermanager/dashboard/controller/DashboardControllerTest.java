@@ -4,8 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.example.ordermanager.company.entity.Company;
-import com.example.ordermanager.company.service.CompanyService;
 import com.example.ordermanager.dashboard.dto.DashboardOrderDTO;
 import com.example.ordermanager.dashboard.dto.DashboardOrderItemDTO;
 import com.example.ordermanager.order.entity.Order;
@@ -19,7 +17,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,23 +35,22 @@ class DashboardControllerTest {
   @Mock
   private OrderService orderService;
   @Mock
-  private CompanyService companyService;
-  @Mock
   private PaymentService paymentService;
   @Mock
   private SecurityContextHelper securityContextHelper;
 
   private DashboardController dashboardController;
 
+  /** Creates the controller without a Company lookup dependency. */
   @BeforeEach
   void setUp() {
-    dashboardController = new DashboardController(orderService, companyService, paymentService,
-        securityContextHelper);
+    dashboardController =
+        new DashboardController(orderService, paymentService, securityContextHelper);
   }
 
-  /** Ensures the selected tenant date-range orders supply urgent notice rendering. */
+  /** Ensures dashboard rendering leaves the navbar company name to global model advice. */
   @Test
-  void dashboard_derivesUrgentNoticesFromDateFilteredOrders() {
+  void dashboard_doesNotOverrideGlobalCompanyName() {
     LocalDate start = LocalDate.of(2026, 3, 1);
     LocalDate end = LocalDate.of(2026, 3, 31);
 
@@ -60,7 +60,6 @@ class DashboardControllerTest {
 
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
     when(securityContextHelper.getUserFromContext()).thenReturn(user("ADMIN"));
-    when(companyService.getCompanyById(5L)).thenReturn(Optional.of(company("ACME")));
     when(paymentService.getPaymentReminderInfo(5L))
         .thenReturn(new PaymentReminderInfo(true, 4, 2026, "April 2026", new BigDecimal("999.00")));
     when(orderService.getDashboardOrdersByCompanyIdAndDateRange(5L, start, end))
@@ -71,7 +70,7 @@ class DashboardControllerTest {
     String view = dashboardController.dashboard(start.toString(), end.toString(), model);
 
     assertThat(view).isEqualTo("dashboard");
-    assertThat(model.getAttribute("companyName")).isEqualTo("ACME");
+    assertThat(model.asMap()).doesNotContainKey("companyName");
     assertThat(model.getAttribute("paymentReminder")).isNotNull();
 
     @SuppressWarnings("unchecked")
@@ -96,7 +95,6 @@ class DashboardControllerTest {
 
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(7L);
     when(securityContextHelper.getUserFromContext()).thenReturn(user("ADMIN"));
-    when(companyService.getCompanyById(7L)).thenReturn(Optional.of(company("BETA")));
     when(paymentService.getPaymentReminderInfo(7L))
         .thenReturn(new PaymentReminderInfo(false, 0, 0, null, null));
     when(orderService.getDashboardOrdersByCompanyIdAndDateRange(7L, start, end))
@@ -123,7 +121,6 @@ class DashboardControllerTest {
 
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(9L);
     when(securityContextHelper.getUserFromContext()).thenReturn(user("USER"));
-    when(companyService.getCompanyById(9L)).thenReturn(Optional.of(company("GAMMA")));
     when(orderService.getDashboardOrdersByCompanyIdAndDateRange(9L, defaultStart, today))
         .thenReturn(List.of());
     when(orderService.getUrgentDashboardOrders(List.of())).thenReturn(List.of());
@@ -138,12 +135,6 @@ class DashboardControllerTest {
     verify(orderService).getUrgentDashboardOrders(List.of());
   }
 
-  private Company company(String name) {
-    Company company = new Company();
-    company.setName(name);
-    return company;
-  }
-
   private User user(String role) {
     User user = new User();
     user.setRole(role);
@@ -156,6 +147,20 @@ class DashboardControllerTest {
         OrderStatus.CREATED, orderDate, deliveryDate, null);
     order.setItems(List.of(new DashboardOrderItemDTO(id, "Product", 2)));
     return order;
+  }
+
+  /** Confirms dashboard includes the shared navbar fragment that renders global companyName. */
+  @Test
+  void dashboardTemplateUsesSharedNavbarForGlobalCompanyName() throws IOException {
+    String dashboardTemplate = Files.readString(
+        Path.of("src", "main", "resources", "templates", "dashboard.html"), StandardCharsets.UTF_8);
+    String navbarTemplate = Files.readString(
+        Path.of("src", "main", "resources", "templates", "fragments", "unified-navbar.html"),
+        StandardCharsets.UTF_8);
+
+    assertThat(dashboardTemplate)
+        .contains("th:replace=\"~{fragments/unified-navbar :: unified-navbar}\"");
+    assertThat(navbarTemplate).contains("th:text=\"${companyName}\"");
   }
 }
 

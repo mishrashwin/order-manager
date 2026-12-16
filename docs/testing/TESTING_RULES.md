@@ -227,6 +227,15 @@ Track implementation progress in `docs/testing/TEST_PROGRESS.md`:
 - Use `@ExtendWith(MockitoExtension.class)` for unit tests
 - Configure test profiles in `application-test.properties`
 
+## 5.3 Browser E2E Tests
+- Keep browser automation dependencies test-scoped and run browser tests only through an explicit Maven profile and Failsafe.
+- Use Playwright Java with JUnit 5 and the agreed browser; keep the ordinary `mvn test` path independent of browser installation.
+- Browser tests that use a real application/database must use a dedicated disposable local test database and synthetic accounts. Validate the effective datasource host, port, database name, and active profile before Spring context refresh or migration startup.
+- Never point destructive or mutating browser tests at development, shared, staging, Neon, or production databases. Do not reset or clean data until the target has passed the E2E database guard.
+- Disable background network activity and replace external integration transports with test-only no-network adapters. Do not weaken production security or application behavior for browser tests.
+- Give each independent scenario an isolated browser context, close all resources, and retain failure screenshots/traces without real user data or secrets.
+- Record actual pass/fail/blocked/not-run outcomes in the branch testing guide and `TEST_PROGRESS.md`.
+
 ---
 
 # 6. SPECIFIC TESTING RULES
@@ -308,6 +317,10 @@ Before merge:
 - [ ] Test progress logged in TEST_PROGRESS.md
 
 ---
+
+## Order item Product and GST price binding
+- Cover create and edit with submitted pre-GST prices, tenant-scoped Product resolution, and GST-inclusive totals.
+- Cover zero/missing GST and legacy edit reconstruction. State explicitly that a changed current Product GST rate changes legacy base-price reconstruction where OrderItem has no historical rate snapshot.
 
 # FINAL RULE
 

@@ -55,6 +55,39 @@ class ProductControllerTest {
         securityContextHelper, passwordVerificationService);
   }
 
+  /** Preserves the Product edit form for a record returned by the tenant-scoped lookup. */
+  @Test
+  void editProduct_ownedRecordUsesTenantScopedLookupAndKeepsFormData() {
+    Product product = new Product();
+    product.setId(11L);
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(3L);
+    when(productService.getProductByIdAndCompanyId(11L, 3L)).thenReturn(product);
+    when(vendorService.getVendorsByCompanyId(3L)).thenReturn(List.of(new Vendor()));
+    Model model = new ConcurrentModel();
+
+    String view = productController.editProduct(11L, "/orders/new", model);
+
+    assertThat(view).isEqualTo("products/form");
+    assertThat(model.getAttribute("product")).isSameAs(product);
+    assertThat(model.getAttribute("vendors")).isNotNull();
+    assertThat(model.getAttribute("returnTo")).isEqualTo("/orders/new");
+    verify(productService).getProductByIdAndCompanyId(11L, 3L);
+  }
+
+  /** Redirects foreign Product IDs before loading related form data. */
+  @Test
+  void editProduct_foreignRecordRedirectsWithoutLoadingFormData() {
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(3L);
+    when(productService.getProductByIdAndCompanyId(22L, 3L)).thenReturn(null);
+    Model model = new ConcurrentModel();
+
+    String view = productController.editProduct(22L, null, model);
+
+    assertThat(view).isEqualTo("redirect:/products");
+    assertThat(model.getAttribute("product")).isNull();
+    verify(vendorService, org.mockito.Mockito.never()).getVendorsByCompanyId(3L);
+  }
+
   @Test
   void listProducts_success_returnsProductListWithOrderUsageMap() {
     Product product = new Product("Steel Rod", null, null, "SAIL", "Raw Material", 50.0);

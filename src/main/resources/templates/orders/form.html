@@ -100,7 +100,7 @@
                                 <span class="input-group-text">₹</span>
                                 <input type="number" class="form-control form-control-custom"
                                        name="itemPreGstUnitPrices" step="0.01" min="0" placeholder="Unit Price" required
-                                       th:value="${item.preGstUnitPrice != null ? item.preGstUnitPrice : (item.unitPrice != null ? #numbers.formatDecimal(item.unitPrice / (1 + (item.product != null && item.product.gstPercentage != null ? item.product.gstPercentage.doubleValue() / 100 : 0)), 1, 2) : '')}">
+                                       th:value="${item.editablePreGstUnitPrice != null ? #numbers.formatDecimal(item.editablePreGstUnitPrice, 1, 2) : ''}">
                             </div>
                         </div>
                         <div class="col-md-1">
@@ -113,7 +113,7 @@
                                 <span class="input-group-text">₹</span>
                                 <input type="text" class="form-control form-control-custom bg-light-subtle"
                                        readonly placeholder="Line Total"
-                                       th:value="${item.quantity != null && item.gstInclusiveUnitPrice != null ? #numbers.formatDecimal(item.quantity * item.gstInclusiveUnitPrice.doubleValue(), 1, 2) : '0.00'}">
+                                       th:value="${item.quantity != null ? #numbers.formatDecimal(item.quantity * (item.gstInclusiveUnitPrice != null ? item.gstInclusiveUnitPrice.doubleValue() : (item.unitPrice != null ? item.unitPrice : 0)), 1, 2) : '0.00'}">
                             </div>
                         </div>
                         <div class="col-md-1">

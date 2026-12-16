@@ -65,5 +65,22 @@ public class OrderItem {
     // Will need GST percentage to calculate inclusive price
   }
 
+  /** Reconstructs the editable base price for legacy rows using the Product's current GST rate. */
+  public java.math.BigDecimal getEditablePreGstUnitPrice() {
+    if (preGstUnitPrice != null) {
+      return preGstUnitPrice;
+    }
+    if (unitPrice == null) {
+      return null;
+    }
+    java.math.BigDecimal rate =
+        product != null && product.getGstPercentage() != null ? product.getGstPercentage()
+            : java.math.BigDecimal.ZERO;
+    java.math.BigDecimal multiplier = java.math.BigDecimal.ONE
+        .add(rate.divide(java.math.BigDecimal.valueOf(100), 4, java.math.RoundingMode.HALF_UP));
+    return java.math.BigDecimal.valueOf(unitPrice).divide(multiplier, 2,
+        java.math.RoundingMode.HALF_UP);
+  }
+
   public OrderItem() {}
 }
