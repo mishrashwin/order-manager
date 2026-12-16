@@ -1,17 +1,17 @@
 # V40 PostgreSQL Validation Procedure
 
-V40 adds `orders.created_at` and backfills from `order_activities.activity_at`, a timezone-less `TIMESTAMP` in V14. V40 currently interprets those values as UTC. Do not apply or deploy V40 until the historical timezone used when these audit rows were written is verified from operational evidence. The PostgreSQL type alone does not establish that timezone.
+V40 adds `orders.created_at` and backfills from `order_activities.activity_at`, a timezone-less `TIMESTAMP` in V14. V40 interprets those values as UTC. On 2026-12-16, the user authorized proceeding with this UTC assumption based on the implementation and automated test confidence; any historical discrepancies found during rollout or later operation should be investigated and recorded. This authorization does not alter V40's SQL. The PostgreSQL type alone does not establish the historical timezone.
 
 ## 1. Verify the historical timezone first
 
-Use read-only access to the source environment and record:
+When available, use read-only access to the source environment and record:
 
 1. The PostgreSQL server/session timezone (`SHOW TIME ZONE;`) and any role/database overrides.
 2. The application/JVM timezone in effect when the `CREATED` activities were written, including deployment/profile configuration and runtime settings.
 3. A comparison of several known `CREATED` activity timestamps against independent creation event timestamps (deployment/application logs or another trusted UTC source), including rows written across any timezone/configuration changes.
 4. Whether the activity population spans multiple timezone conventions. If it does, establish a per-row trustworthy conversion source or stop; do not choose one global offset by assumption.
 
-Record the evidence and verified conversion zone in the release/change record. If evidence is unavailable or ambiguous, stop before V40. Do not repair this uncertainty by deriving `created_at` from `order_date`.
+Record the evidence and conversion assumption in the release/change record. If evidence is unavailable, note that UTC was accepted for this rollout and investigate any discrepancies against independent timestamps. Do not repair discrepancies by deriving `created_at` from `order_date`.
 
 ## 2. Create an isolated PostgreSQL validation database
 
@@ -59,7 +59,7 @@ See [`v40-fixtures.sql`](v40-fixtures.sql). It prints generated order IDs after 
 
 ## 5. Apply V40 only in the disposable database and assert results
 
-After Step 1 has verified the timezone assumption represented in V40, migrate the disposable database:
+After reviewing the available timezone evidence and the accepted UTC assumption from Step 1, migrate the disposable database:
 
 ```powershell
 docker run --rm --volume "${migrationPath}:/flyway/sql:ro" flyway/flyway:<FLYWAY_VERSION> `
@@ -92,7 +92,7 @@ WHERE o.created_at IS NOT NULL
   );
 ```
 
-The assertion's `AT TIME ZONE` zone must match the verified conversion that V40 is intended to use. If that zone is not UTC, or the historical data used mixed zones, V40 must remain unapplied until separately revised from verified evidence and revalidated. Confirm the unmatched fixture remains NULL and the duplicate fixture uses the earliest activity.
+The assertion's `AT TIME ZONE` zone must match the UTC conversion represented in V40. If evidence identifies a different or mixed historical timezone, record and investigate that discrepancy before changing V40; revise the conversion only from verified evidence and revalidate it. Confirm the unmatched fixture remains NULL and the duplicate fixture uses the earliest activity.
 
 ## 6. Cleanup and evidence
 
