@@ -47,7 +47,7 @@ A comprehensive web-based **Order Management System** with multi-tenant architec
 - **Vendor Management** - Track vendor details and relationships
 - **Company Address Management** - Company admins can maintain, activate, and deactivate multiple addresses with GSTINs, optional Drug License Numbers, and explicit active default Bill To/Ship To locations; Company Details reflects the current active Bill To address.
 - **Vendor Purchase Orders** - tenant-scoped Bill To/Ship To snapshots, explicit GST/charge calculations, reusable PO terms, immutable issued PDFs, DRAFT-only revision amendments, and PostgreSQL-backed gap-safe number allocation
-- **Dashboard** - Real-time overview of orders, clients, and vendors
+- **Dashboard and Orders** - Dashboard defaults to the latest business-date month; Orders provides paginated all-history browsing with optional business-date/search filters. Both order lists sort by persisted creation time and retain independent filters when navigating.
 
 ### 🛠️ **Technical Features**
 - **Spring Boot 3** - Modern Java framework with auto-configuration

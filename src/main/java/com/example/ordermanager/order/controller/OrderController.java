@@ -23,6 +23,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.example.ordermanager.utils.PasswordVerificationService;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.List;
 
@@ -58,12 +59,23 @@ public class OrderController {
       @RequestParam(required = false, defaultValue = "10") int size, Model model) {
     Long companyId = securityContextHelper.getCompanyIdFromContext();
 
-    LocalDate start =
-        startDate != null ? LocalDate.parse(startDate) : LocalDate.now().minusMonths(1);
-    LocalDate end = endDate != null ? LocalDate.parse(endDate) : LocalDate.now();
-
-    Pageable pageable = PageRequest.of(page, size);
-    Page<Order> ordersPage = orderService.searchOrders(companyId, search, start, end, pageable);
+    Pageable pageable = PageRequest.of(Math.max(0, page), size > 0 ? size : 10);
+    Page<Order> ordersPage;
+    LocalDate start = null;
+    LocalDate end = null;
+    try {
+      start = parseOptionalDate(startDate);
+      end = parseOptionalDate(endDate);
+      ordersPage = orderService.searchOrders(companyId, search, start, end, pageable);
+    } catch (IllegalArgumentException e) {
+      model.addAttribute("filterError", e.getMessage());
+      ordersPage = orderService.searchOrders(companyId, null, null, null,
+          PageRequest.of(0, size > 0 ? size : 10));
+      page = 0;
+      start = null;
+      end = null;
+      search = null;
+    }
 
     model.addAttribute("orders", ordersPage.getContent());
     model.addAttribute("currentPage", page + 1);
@@ -73,6 +85,18 @@ public class OrderController {
     model.addAttribute("endDate", end);
     model.addAttribute("search", search);
     return "orders/list";
+  }
+
+  /** Parses an optional ISO date and turns malformed input into a handled filter validation error. */
+  private LocalDate parseOptionalDate(String value) {
+    if (value == null || value.isBlank()) {
+      return null;
+    }
+    try {
+      return LocalDate.parse(value);
+    } catch (DateTimeParseException e) {
+      throw new IllegalArgumentException("Enter dates using yyyy-MM-dd format.", e);
+    }
   }
 
   @GetMapping("/new")
@@ -89,10 +113,9 @@ public class OrderController {
   public String saveOrder(@ModelAttribute("order") Order order,
       @RequestParam(required = false) List<Long> itemProductIds,
       @RequestParam(required = false) List<Integer> itemQuantities,
-      @RequestParam(required = false, name = "itemPreGstUnitPrices")
-          List<Double> itemPreGstUnitPrices,
-      Model model,
-      RedirectAttributes redirectAttributes) {
+      @RequestParam(required = false,
+          name = "itemPreGstUnitPrices") List<Double> itemPreGstUnitPrices,
+      Model model, RedirectAttributes redirectAttributes) {
     try {
       if (order.getStatus() == null) {
         order.setStatus(OrderStatus.CREATED);
@@ -153,10 +176,9 @@ public class OrderController {
   public String updateOrder(@PathVariable Long id, @ModelAttribute("order") Order updatedOrder,
       @RequestParam(required = false) List<Long> itemProductIds,
       @RequestParam(required = false) List<Integer> itemQuantities,
-      @RequestParam(required = false, name = "itemPreGstUnitPrices")
-          List<Double> itemPreGstUnitPrices,
-      Model model,
-      RedirectAttributes redirectAttributes) {
+      @RequestParam(required = false,
+          name = "itemPreGstUnitPrices") List<Double> itemPreGstUnitPrices,
+      Model model, RedirectAttributes redirectAttributes) {
     try {
       Long companyId = securityContextHelper.getCompanyIdFromContext();
       Order oldOrder = orderService.getOrderByIdAndCompanyId(id, companyId);
@@ -292,7 +314,8 @@ public class OrderController {
       Integer qty =
           (itemQuantities != null && i < itemQuantities.size()) ? itemQuantities.get(i) : null;
       Double preGstUnitPrice = (itemPreGstUnitPrices != null && i < itemPreGstUnitPrices.size())
-          ? itemPreGstUnitPrices.get(i) : null;
+          ? itemPreGstUnitPrices.get(i)
+          : null;
       Double legacyUnitPrice = null;
 
       if (productId == null && (qty == null || qty <= 0)) {

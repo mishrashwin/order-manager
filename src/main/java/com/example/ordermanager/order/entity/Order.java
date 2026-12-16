@@ -7,8 +7,11 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.hibernate.annotations.BatchSize;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -45,6 +48,8 @@ public class Order {
   private LocalDate orderDate;
   @DateTimeFormat(pattern = "yyyy-MM-dd")
   private LocalDate deliveryDate;
+  @Column(name = "created_at", columnDefinition = "TIMESTAMP WITH TIME ZONE", updatable = false)
+  private OffsetDateTime createdAt;
   @Column(columnDefinition = "TEXT")
   private String orderNote;
 
@@ -54,6 +59,7 @@ public class Order {
 
   @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true,
       fetch = FetchType.LAZY)
+  @BatchSize(size = 25)
   private List<OrderItem> orderItems = new ArrayList<>();
 
   /**
@@ -79,6 +85,12 @@ public class Order {
 
   // Constructors
   public Order() {}
+
+  /** Assigns the immutable creation instant for every persistence path. */
+  @PrePersist
+  protected void assignCreatedAt() {
+    createdAt = OffsetDateTime.now(ZoneOffset.UTC);
+  }
 
   public Order(String customerName, String productName, Integer quantity, Double totalAmount,
       OrderStatus status, LocalDate orderDate, LocalDate deliveryDate) {

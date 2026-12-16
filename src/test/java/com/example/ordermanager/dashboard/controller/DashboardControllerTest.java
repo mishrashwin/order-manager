@@ -135,6 +135,27 @@ class DashboardControllerTest {
     verify(orderService).getUrgentDashboardOrders(List.of());
   }
 
+  /** Rejects one-sided date filters and visibly restores the dashboard default range. */
+  @Test
+  void dashboard_partialDateRange_showsValidationAndUsesDefaultRange() {
+    LocalDate today = LocalDate.now();
+    LocalDate start = today.minusMonths(1);
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(9L);
+    when(securityContextHelper.getUserFromContext()).thenReturn(user("USER"));
+    when(orderService.getDashboardOrdersByCompanyIdAndDateRange(9L, start, today))
+        .thenReturn(List.of());
+    when(orderService.getUrgentDashboardOrders(List.of())).thenReturn(List.of());
+
+    Model model = new ConcurrentModel();
+    dashboardController.dashboard(start.toString(), null, model);
+
+    assertThat(model.getAttribute("filterError"))
+        .isEqualTo("Enter both start and end dates, or clear both dates.");
+    assertThat(model.getAttribute("startDate")).isEqualTo(start);
+    assertThat(model.getAttribute("endDate")).isEqualTo(today);
+    verify(orderService).getDashboardOrdersByCompanyIdAndDateRange(9L, start, today);
+  }
+
   private User user(String role) {
     User user = new User();
     user.setRole(role);
@@ -161,6 +182,12 @@ class DashboardControllerTest {
     assertThat(dashboardTemplate)
         .contains("th:replace=\"~{fragments/unified-navbar :: unified-navbar}\"");
     assertThat(navbarTemplate).contains("th:text=\"${companyName}\"");
+    int resetStart = dashboardTemplate.indexOf("function resetDateRange()");
+    int resetEnd = dashboardTemplate.indexOf("// Parse YYYY-MM-DD", resetStart);
+    String resetFunction = dashboardTemplate.substring(resetStart, resetEnd);
+    assertThat(resetFunction).contains("sessionStorage.removeItem('orders-dashboard-filters')");
+    assertThat(resetFunction).contains("window.location.href = '/dashboard'");
+    assertThat(resetFunction).doesNotContain("setMonth");
   }
 }
 
