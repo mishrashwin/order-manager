@@ -9,6 +9,7 @@ import com.example.ordermanager.dashboard.dto.DashboardOrderItemDTO;
 import com.example.ordermanager.order.entity.Order;
 import com.example.ordermanager.order.entity.OrderStatus;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -77,6 +78,49 @@ class DashboardOrderProjectionRepositoryTest {
     itemOrder.setItems(itemRows);
     assertThat(itemOrder.getDisplayProductSummary())
         .isEqualTo("Lower item ID [4], Inserted first [9]");
+  }
+
+  /** Confirms dashboard creation ordering and stable handling of known and legacy timestamps. */
+  @Test
+  void dashboardProjection_ordersByCreationTimeThenIdWithNullsLast() {
+    Company company = companyRepository.save(new Company("Ordering tenant"));
+    LocalDate date = LocalDate.of(2026, 6, 1);
+    Order older = order(company, null, date);
+    older.setCreatedAt(OffsetDateTime.parse("2026-06-02T00:00:00Z"));
+    Order newer = order(company, null, date);
+    newer.setCreatedAt(OffsetDateTime.parse("2026-06-03T00:00:00Z"));
+    Order legacy = order(company, null, date);
+    orderRepository.save(older);
+    orderRepository.save(newer);
+    orderRepository.save(legacy);
+    jdbcTemplate.update("update orders set created_at = ? where id = ?",
+        java.sql.Timestamp.from(java.time.Instant.parse("2026-06-02T00:00:00Z")), older.getId());
+    jdbcTemplate.update("update orders set created_at = ? where id = ?",
+        java.sql.Timestamp.from(java.time.Instant.parse("2026-06-03T00:00:00Z")), newer.getId());
+    jdbcTemplate.update("update orders set created_at = null where id = ?", legacy.getId());
+    assertThat(orderRepository.findById(older.getId()).orElseThrow().getCreatedAt()).isNotNull();
+    assertThat(orderRepository.findById(newer.getId()).orElseThrow().getCreatedAt()).isNotNull();
+
+    List<DashboardOrderDTO> rows = orderRepository
+        .findDashboardOrdersByCompanyIdAndOrderDateBetween(company.getId(), date, date);
+
+    assertThat(rows).extracting(DashboardOrderDTO::getId).containsExactly(newer.getId(),
+        older.getId(), legacy.getId());
+  }
+
+  /** Verifies the persistence lifecycle initializes createdAt once and preserves it on update. */
+  @Test
+  void orderLifecycle_setsCreatedAtOnce() {
+    Company company = companyRepository.save(new Company("Timestamp tenant"));
+    Order order = order(company, null, LocalDate.of(2026, 6, 1));
+    Order saved = orderRepository.saveAndFlush(order);
+    OffsetDateTime createdAt = saved.getCreatedAt();
+
+    assertThat(createdAt).isNotNull();
+    saved.setStatus(OrderStatus.DISPATCHED);
+    Order updated = orderRepository.saveAndFlush(saved);
+
+    assertThat(updated.getCreatedAt()).isEqualTo(createdAt);
   }
 
   /** Inserts item rows in an ID order different from their generated insert order. */

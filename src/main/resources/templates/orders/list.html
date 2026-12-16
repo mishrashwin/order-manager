@@ -32,6 +32,7 @@
         <i class="bi bi-exclamation-triangle-fill"></i> <span th:text="${error}"></span>
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
+    <div th:if="${filterError}" class="alert alert-warning" role="alert" th:text="${filterError}"></div>
 
     <!-- Search & Filters -->
     <div class="search-box om-list-toolbar">
@@ -42,12 +43,15 @@
                     <input type="text" name="search" class="form-control form-control-sm om-list-search-input"
                            placeholder="🔍 Search orders..."
                            th:value="${search}">
-                    <input type="hidden" name="startDate" th:value="${#temporals.format(startDate, 'yyyy-MM-dd')}">
-                    <input type="hidden" name="endDate" th:value="${#temporals.format(endDate, 'yyyy-MM-dd')}">
+                    <input th:if="${startDate != null}" type="hidden" name="startDate" th:value="${#temporals.format(startDate, 'yyyy-MM-dd')}">
+                    <input th:if="${endDate != null}" type="hidden" name="endDate" th:value="${#temporals.format(endDate, 'yyyy-MM-dd')}">
+                    <input type="hidden" name="page" value="0">
                     <button type="submit" class="btn btn-sm btn-primary om-btn-icon" title="Search">
                         <i class="bi bi-search"></i>
                     </button>
-                    <a th:href="@{/orders(startDate=${#temporals.format(startDate,'yyyy-MM-dd')}, endDate=${#temporals.format(endDate,'yyyy-MM-dd')})}" class="btn btn-sm btn-outline-secondary om-btn-icon" title="Clear Search">
+                    <a th:href="${startDate != null and endDate != null} ? @{/orders(startDate=${startDate}, endDate=${endDate})} : @{/orders}"
+                       onclick="sessionStorage.removeItem('orders-list-filters')"
+                       class="btn btn-sm btn-outline-secondary om-btn-icon" title="Clear Search">
                         <i class="bi bi-x-lg"></i>
                     </a>
                 </form>
@@ -58,13 +62,13 @@
                 <form method="get" action="/orders" class="om-date-range">
                     <input type="date" class="form-control form-control-sm date-input" id="startDate" name="startDate"
                            th:value="${#temporals.format(startDate, 'yyyy-MM-dd')}"
-                           title="Start Date" required>
+                           title="Start Date">
                     <span class="text-muted small">to</span>
                     <input type="date" class="form-control form-control-sm date-input" id="endDate" name="endDate"
                            th:value="${#temporals.format(endDate, 'yyyy-MM-dd')}"
-                           title="End Date" required>
+                           title="End Date">
                     <input type="hidden" name="search" th:value="${search}">
-                    <input type="hidden" name="page" th:value="${currentPage - 1}">
+                    <input type="hidden" name="page" value="0">
                     <button type="submit" class="btn btn-sm btn-primary om-btn-icon" title="Apply Date Filter">
                         <i class="bi bi-funnel"></i>
                     </button>
@@ -102,6 +106,7 @@
                     <th class="text-end om-sortable">Order Value</th>
                     <th class="om-sortable">Status</th>
                     <th class="om-sortable">Order Date</th>
+                    <th class="om-sortable">Created On</th>
                     <th class="om-sortable">Delivery Date</th>
                     <th class="text-center no-sort">Actions</th>
                 </tr>
@@ -121,6 +126,8 @@
                         </span>
                     </td>
                     <td th:text="${#temporals.format(order.orderDate, 'dd MMM yyyy')}" th:data-sort-value="${#temporals.format(order.orderDate, 'yyyy-MM-dd')}"></td>
+                    <td th:text="${@orderCreatedAtDisplayFormatter.format(order.createdAt)}"
+                        th:data-sort-value="${order.createdAt != null ? order.createdAt.toInstant().toEpochMilli() : ''}"></td>
                     <td th:text="${order.deliveryDate != null ? #temporals.format(order.deliveryDate, 'dd MMM yyyy') : '-'}" th:data-sort-value="${order.deliveryDate != null ? #temporals.format(order.deliveryDate, 'yyyy-MM-dd') : ''}"></td>
                     <td class="text-center">
                         <div class="action-buttons om-action-group">
@@ -191,16 +198,21 @@
 <div th:replace="~{fragments/confirm-delete-modal :: confirmDeleteModal}"></div>
 
 <script>
-  // Reset date range to default (past one month)
+  // Clear only dates and retain the current search term.
   function resetDateRange() {
-    const today = new Date();
-    const oneMonthAgo = new Date(today);
-    oneMonthAgo.setMonth(today.getMonth() - 1);
-
-    const formatDate = (date) => date.toISOString().split('T')[0];
-    const searchParam = /*[[${search != null ? 'search=' + search : ''}]]*/ '';
-
-    window.location.href = `/orders?startDate=${formatDate(oneMonthAgo)}&endDate=${formatDate(today)}${searchParam ? '&' + searchParam : ''}`;
+    const searchInput = document.querySelector('input[name="search"]');
+    const params = new URLSearchParams();
+    if (searchInput && searchInput.value.trim()) {
+      params.set('search', searchInput.value.trim());
+    }
+    const query = params.toString();
+    if (query) {
+      sessionStorage.setItem('orders-list-filters', query);
+      window.location.href = '/orders?' + query;
+    } else {
+      sessionStorage.removeItem('orders-list-filters');
+      window.location.href = '/orders';
+    }
   }
 </script>
 

@@ -805,3 +805,47 @@ Notes
 - Phase 2: focused Core Modules **4 passed**, combined E2E **18 passed**, 0 failures/errors/skips; standard suite **420 passed**, 0 failures/errors, 3 skipped.
 - git diff --check: **Pass**.
 - Results above are previously reported. No tests were rerun during this documentation update.
+
+# Dashboard and Orders filtering validation (2026-12-13)
+- Focused suite passed: `OrderControllerTest` 20/20, `OrderServiceTest` 31/31, `DashboardControllerTest` 5/5, `DashboardOrderProjectionRepositoryTest` 3/3; 59 passed, 0 failed/errors/skipped.
+- Exact command: `mvn '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' '-Dformatter.skip=true' '-Dtest=OrderControllerTest,OrderServiceTest,DashboardControllerTest,DashboardOrderProjectionRepositoryTest' test`.
+- PostgreSQL V40 migration/backfill test: not run (no disposable PostgreSQL target available); browser navigation state checks: not run.
+
+# Dashboard and Orders review fixes (2026-12-15)
+- Focused suite passed: `OrderControllerTest` 22/22, `OrderServiceTest` 31/31, `DashboardControllerTest` 5/5, `DashboardOrderProjectionRepositoryTest` 3/3; total 61 passed, 0 failures/errors/skips.
+- Exact command: `mvn '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' '-Dformatter.skip=true' '-Dtest=OrderControllerTest,OrderServiceTest,DashboardControllerTest,DashboardOrderProjectionRepositoryTest' test`.
+- Added Dashboard backend-default reset assertions, Orders invalid-filter fallback assertions, and Orders reset-search-preservation template assertions.
+- V40 was not changed or run. Historical `activity_at` timezone semantics are unverified. Disposable PostgreSQL procedure and fixture script: `docs/testing/V40_POSTGRES_VALIDATION.md`, `docs/testing/v40-fixtures.sql`.
+
+# Dashboard filter navigation Playwright regression (2026-12-16)
+- Reproduced before the fix: the custom Dashboard query returned the correct single historic order, but `orders-dashboard-filters` was null; Clients/Vendors navigation returned to `/dashboard` without query parameters and showed the backend default date inputs. Orders state was also absent from session storage.
+- Root cause: the shared persistence script was outside the `<nav th:fragment="unified-navbar">` root. Thymeleaf replaced the nav element only, omitting the sibling script from rendered pages.
+- Fix: moved the existing script inside the selected navbar fragment. No new state store or V40 change.
+- Playwright verification passed: 1 test, 0 failures/errors/skips. It verifies Clients and Vendors round trips, input values, displayed order, refresh, Orders filter round trip, distinct session keys, and Dashboard reset.
+- Exact command: `mvn '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' -Pe2e '-Dit.test=CoreModulesReadOnlyE2EIT#dashboardCustomRange_survivesClientsVendorsRefreshAndIndependentOrdersFilters' '-Dspring.jpa.open-in-view=true' '-Dformatter.skip=true' verify`.
+- The temporary `spring.jpa.open-in-view=true` test property bypasses an existing E2E-profile Orders template `LazyInitializationException` caused by `open-in-view=false`. No application or E2E properties file was changed. Running this route test without the override fails on `/orders` before its persistence assertions complete.
+- V40 remains unchanged and unapplied; its timezone evidence prerequisite remains outstanding.
+
+# Orders E2E coverage and malformed dates (2026-12-16)
+- Reviewed `order-manager_2026-12-16.zip` against the working Orders controller, repository, template, and E2E test source. The ZIP confirms malformed `LocalDate.parse` calls occur before the existing fallback; the ordering and pagination query logic already matches the requested behavior.
+- Fixed malformed date handling only: parse errors now enter the existing controller fallback and clear dates and search before the all-history query. No repository/service redesign, V40 edit, OSIV configuration change, or EntityGraph collection fetching.
+- Added Playwright coverage for Orders -> Clients/Vendors -> Orders, refresh, active filter controls/results, page-two date/search URL retention with 11 matching rows, stable `createdAt DESC NULLS LAST, id DESC` including equal/NULL timestamps, and malformed date fallback.
+- Focused Orders E2E: **2 passed, 0 failed/errors/skipped**. Command: `mvn '-Daether.syncContext.named.factory=noop' '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' -o -Pe2e '-Dit.test=CoreModulesReadOnlyE2EIT#ordersCustomFilters_surviveNavigationRefreshAndFilteredPagination+ordersCreationOrderingAndMalformedDates_areStableAndHandled' '-Dspring.jpa.open-in-view=true' '-Dformatter.skip=true' verify`.
+- Focused `OrderControllerTest`: **23 passed, 0 failed/errors/skipped**. Command: `mvn '-Daether.syncContext.named.factory=noop' '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' -o '-Dtest=OrderControllerTest' '-Dformatter.skip=true' test`.
+- Full class attempt (`-Dit.test=CoreModulesReadOnlyE2EIT`) ran 7 tests and failed two USER/ADMIN module-list row-count expectations (expected 10; observed 0 and 8) plus an initially ambiguous page-two selector. The selector was corrected and the focused two-test command passes afterward; the broader class was not rerun.
+- Both focused E2E commands used only the test-time `-Dspring.jpa.open-in-view=true` override; application and E2E profile configuration were not changed. V40 remains unchanged.
+
+# Orders Created On display (2026-12-16)
+- Confirmed the Orders list response is currently `Page<Order>` (no dedicated list DTO/projection). `createdAt` is already selected as a scalar with each paginated row; the template now displays that field without an added repository query, entity lookup, or association fetch.
+- Added a Created On table column using `dd MMM yyyy HH:mm`, matching existing application timestamp formatting for `OffsetDateTime`. The persisted `Order.createdAt` uses UTC; NULL legacy values render as `—`. The existing Order Date markup is unchanged. A muted “Newest first” cue appears below the Created On header.
+- Added controller template assertions and E2E assertions for non-NULL timestamp values, equal timestamps, and NULL values.
+- Controller/service tests: **55 passed, 0 failed/errors/skipped**. Command: `mvn '-Daether.syncContext.named.factory=noop' '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' -o '-Dtest=OrderControllerTest,OrderServiceTest' '-Dformatter.skip=true' test`.
+- Focused Orders E2E: **2 passed, 0 failed/errors/skipped**. Command: `mvn '-Daether.syncContext.named.factory=noop' '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' -o -Pe2e '-Dit.test=CoreModulesReadOnlyE2EIT#ordersCustomFilters_surviveNavigationRefreshAndFilteredPagination+ordersCreationOrderingAndMalformedDates_areStableAndHandled' '-Dspring.jpa.open-in-view=true' '-Dformatter.skip=true' verify`.
+- No README change was needed for this small Orders table display detail. No migration, repository/service code, Dashboard behavior, or OSIV settings changed.
+
+# Orders Created On IST display (2026-12-16)
+- Added `app.display.time-zone=${APP_DISPLAY_TIME_ZONE:Asia/Kolkata}` as the single configurable display-zone setting. `OrderCreatedAtDisplayFormatter` converts the existing UTC `OffsetDateTime` using `atZoneSameInstant` and explicit English formatting (`dd MMM yyyy, HH:mm 'IST'`); NULL returns `—`.
+- The template uses the formatter bean; its client-side sort value remains epoch milliseconds from the original instant. Repository queries, UTC ordering, pagination, filters, tenant isolation, and Dashboard behavior were not changed. V40 and database timestamps were not changed.
+- Formatter/controller/service suite: **58 passed, 0 failed/errors/skipped**. Command: `mvn '-Daether.syncContext.named.factory=noop' '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' -o '-Dtest=OrderCreatedAtDisplayFormatterTest,OrderControllerTest,OrderServiceTest' '-Dformatter.skip=true' test`.
+- Focused E2E: **1 passed, 0 failed/errors/skipped**. Command: `mvn '-Daether.syncContext.named.factory=noop' '-Dmaven.repo.local=C:\Users\mishr\.m2\repository' -o -Pe2e '-Dit.test=CoreModulesReadOnlyE2EIT#ordersCreationOrderingAndMalformedDates_areStableAndHandled' '-Dspring.jpa.open-in-view=true' '-Duser.timezone=America/New_York' '-Dformatter.skip=true' verify`. It verifies UTC-sorted rows, timestamps rendered in IST across a date boundary, and NULL dashes with the JVM timezone set to New York.
+- `git diff --check`: passed. README unchanged; this display-only setting and behavior are documented in the branch guide and UI/backend rules.

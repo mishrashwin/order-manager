@@ -134,6 +134,18 @@
 - For Product create and update, verify Vendor IDs are resolved within the authenticated Company; reject foreign and missing Vendors before saving, while preserving nullable Vendor behavior where supported.
 - Verify updates apply editable fields to the company-scoped entity and preserve Company ownership and server-managed fields. Verify rejected submissions leave foreign records and associations unchanged.
 
-## Orders list display summaries
-- Service coverage: multiple item names/quantities are combined and an itemless order retains the productName/quantity fallback; item projection is batched by page IDs.
-- Production-equivalent E2E profile (spring.jpa.open-in-view=false) verifies product, value, status, dates, table markup, pagination, and tenant isolation.
+# Dashboard and Orders filtering
+- Verify Dashboard defaults to the inclusive previous-month-through-today `orderDate` range, retains selected dates in its URL, and passes those same results to urgent-order notifications while retaining projection plus batched item loading.
+- Verify Orders passes absent dates as null and returns all company orders through page-size-10 database pagination; include another tenant with matching records and verify tenant isolation.
+- Verify Orders optional date boundaries are inclusive; search works both without dates and with dates; pagination retains active search/date parameters and applies filters from page zero.
+- Verify one-sided and inverted date ranges produce clear validation, without silently applying a month default.
+- Verify deterministic `createdAt DESC NULLS LAST, id DESC` ordering for ties and legacy nulls; no Dashboard all-history entity query is introduced.
+- Verify Orders renders Created On from the current paginated row as `dd MMM yyyy HH:mm`, shows an em dash for NULL creation timestamps, leaves Order Date unchanged, and indicates newest-first ordering without adding a query or changing pagination.
+- E2E method `CoreModulesReadOnlyE2EIT.ordersCreationOrderingAndMalformedDates_areStableAndHandled` asserts known UTC Created On display strings for newest, tied, and older timestamps and `—` for legacy NULL values.
+- `OrderCreatedAtDisplayFormatterTest` verifies the configured Asia/Kolkata conversion (+05:30), a date-boundary rollover, and NULL fallback; the Orders E2E verifies the existing UTC creation-time ordering with tied and NULL values.
+- Verify per-section query state restores on refresh, navigation, and browser history; explicit URL values take precedence; Dashboard reset clears saved state and requests the backend month default; Orders Reset Date Range clears dates while preserving search, and Clear Search remains separate.
+- Verify invalid or partial Orders date ranges fall back to all history with date and search model values cleared so the controls agree with the actual query.
+- Verify malformed ISO date parameters are caught by the Orders filter fallback, which clears date/search values and renders a validation message instead of returning an unhandled error.
+- Playwright regression `CoreModulesReadOnlyE2EIT.dashboardCustomRange_survivesClientsVendorsRefreshAndIndependentOrdersFilters` covers Dashboard → Clients/Vendors → Dashboard, refresh, Orders filter independence, URL/storage state, displayed orders, and Dashboard reset.
+- Playwright regressions `CoreModulesReadOnlyE2EIT.ordersCustomFilters_surviveNavigationRefreshAndFilteredPagination` and `ordersCreationOrderingAndMalformedDates_areStableAndHandled` cover Orders state restoration through Clients/Vendors and refresh, filtered page two, deterministic created-time ordering with ties/nulls, and malformed dates.
+- Verify Order `@PrePersist` initializes UTC `createdAt` through MVC/service/REST persistence and later updates preserve the original instant. PostgreSQL V40 backfill uses earliest same-company `CREATED` activity and leaves unmatched legacy orders NULL.

@@ -81,33 +81,80 @@ public class OrderService {
   }
 
   @Transactional(readOnly = true)
-  public Page<OrderListRow> searchOrderList(Long companyId, String search, LocalDate startDate,
-      LocalDate endDate, Pageable pageable) {
-    LocalDate effectiveStart = startDate != null ? startDate : LocalDate.now().minusMonths(1);
-    LocalDate effectiveEnd = endDate != null ? endDate : LocalDate.now();
+public Page<OrderListRow> searchOrderList(
+    Long companyId,
+    String search,
+    LocalDate startDate,
+    LocalDate endDate,
+    Pageable pageable) {
 
-    Page<Order> page = search == null || search.trim().isEmpty()
-        ? orderRepository.findByCompanyIdAndOrderDateBetween(companyId, effectiveStart, effectiveEnd,
-            pageable)
-        : orderRepository.searchOrders(companyId, search, effectiveStart, effectiveEnd, pageable);
-    if (page.isEmpty()) return page.map(order -> new OrderListRow(order, "-"));
-    Map<Long, List<DashboardOrderItemDTO>> items = orderRepository.findDashboardItemsByOrderIds(
-        page.getContent().stream().map(Order::getId).toList()).stream()
-        .collect(Collectors.groupingBy(DashboardOrderItemDTO::getOrderId));
-    return page.map(order -> {
-      List<DashboardOrderItemDTO> orderItems = items.getOrDefault(order.getId(), List.of());
-      String summary = orderItems.stream().filter(item -> item.getProductName() != null)
-          .map(item -> item.getQuantity() == null ? item.getProductName().trim()
-              : item.getProductName().trim() + " [" + item.getQuantity() + "]")
-          .filter(value -> !value.isBlank()).collect(Collectors.joining(", "));
-      if (summary.isBlank()) {
-        summary = order.getProductName() == null || order.getProductName().isBlank() ? "-"
-            : order.getQuantity() == null ? order.getProductName()
-                : order.getProductName() + " [" + order.getQuantity() + "]";
-      }
-      return new OrderListRow(order, summary);
-    });
+  if ((startDate == null) != (endDate == null)) {
+    throw new IllegalArgumentException(
+        "Enter both start and end dates, or clear both dates.");
   }
+
+  if (startDate != null && startDate.isAfter(endDate)) {
+    throw new IllegalArgumentException(
+        "Start date must be on or before end date.");
+  }
+
+  boolean hasSearch = search != null && !search.trim().isEmpty();
+
+  Page<Order> page;
+
+  if (startDate == null) {
+    page = hasSearch
+        ? orderRepository.searchOrdersWithoutDate(
+            companyId, search.trim(), pageable)
+        : orderRepository.findAllByCompanyIdOrderByCreatedAt(
+            companyId, pageable);
+  } else {
+    page = hasSearch
+        ? orderRepository.searchOrdersByDate(
+            companyId, search.trim(), startDate, endDate, pageable)
+        : orderRepository.findOrdersByCompanyAndDateRange(
+            companyId, startDate, endDate, pageable);
+  }
+
+  if (page.isEmpty()) {
+    return page.map(order -> new OrderListRow(order, "-"));
+  }
+
+  Map<Long, List<DashboardOrderItemDTO>> items =
+      orderRepository.findDashboardItemsByOrderIds(
+          page.getContent().stream()
+              .map(Order::getId)
+              .toList())
+          .stream()
+          .collect(Collectors.groupingBy(
+              DashboardOrderItemDTO::getOrderId));
+
+  return page.map(order -> {
+    List<DashboardOrderItemDTO> orderItems =
+        items.getOrDefault(order.getId(), List.of());
+
+    String summary = orderItems.stream()
+        .filter(item -> item.getProductName() != null)
+        .map(item -> item.getQuantity() == null
+            ? item.getProductName().trim()
+            : item.getProductName().trim()
+                + " [" + item.getQuantity() + "]")
+        .filter(value -> !value.isBlank())
+        .collect(Collectors.joining(", "));
+
+    if (summary.isBlank()) {
+      summary = order.getProductName() == null
+              || order.getProductName().isBlank()
+          ? "-"
+          : order.getQuantity() == null
+              ? order.getProductName()
+              : order.getProductName()
+                  + " [" + order.getQuantity() + "]";
+    }
+
+    return new OrderListRow(order, summary);
+  });
+}
 
   public Order createOrder(Order order) {
     validateOrderDates(order);

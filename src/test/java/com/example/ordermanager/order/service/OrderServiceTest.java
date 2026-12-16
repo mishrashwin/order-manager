@@ -121,6 +121,33 @@ class OrderServiceTest {
     verify(orderRepository, never()).findDashboardItemsByOrderIds(any());
   }
 
+  /** Uses an unfiltered, company-scoped paginated query when Orders dates are absent. */
+  @Test
+  void searchOrders_withoutDates_returnsTenantHistory() {
+    org.springframework.data.domain.Pageable pageable =
+        org.springframework.data.domain.PageRequest.of(0, 10);
+    org.springframework.data.domain.Page<Order> expected =
+        new org.springframework.data.domain.PageImpl<>(List.of(new Order()));
+    when(orderRepository.findAllByCompanyIdOrderByCreatedAt(5L, pageable)).thenReturn(expected);
+
+    assertThat(orderService.searchOrders(5L, null, null, null, pageable)).isSameAs(expected);
+    verify(orderRepository).findAllByCompanyIdOrderByCreatedAt(5L, pageable);
+  }
+
+  /** Rejects one-sided or inverted ranges instead of quietly applying a default month. */
+  @Test
+  void searchOrders_invalidDateRange_failsClearly() {
+    org.springframework.data.domain.Pageable pageable =
+        org.springframework.data.domain.PageRequest.of(0, 10);
+
+    assertThatThrownBy(() -> orderService.searchOrders(5L, null, START, null, pageable))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Enter both start and end dates, or clear both dates.");
+    assertThatThrownBy(() -> orderService.searchOrders(5L, null, END, START, pageable))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Start date must be on or before end date.");
+  }
+
   /** Uses legacy product and quantity values when the batch has no item rows for an order. */
   @Test
   void getDashboardOrdersByCompanyIdAndDateRange_emptyItemRowsUseLegacySummary() {

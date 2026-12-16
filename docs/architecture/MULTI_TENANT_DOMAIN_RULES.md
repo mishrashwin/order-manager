@@ -237,9 +237,10 @@ When creating entities with relationships:
 - Title-case: contact names, product names (via `utils/Helper.toTitleCase`)
 - Applied in service layer, not controller
 
-## 8.4 Date Range Defaults
-- `DashboardController` and `OrderController` default to past 1 month when `startDate`/`endDate` absent
-- Prefer `OrderService.getOrdersByCompanyIdAndDateRange()` over `getOrdersByCompanyId()`
+## 8.4 Dashboard and Orders Date Range Defaults
+- Dashboard defaults to the inclusive past-month through today range on business `orderDate`; Orders defaults to all history with database pagination.
+- Both list paths retain authenticated-company predicates; optional Orders search and date filtering must be applied before pagination.
+- Sort lists by persisted creation time descending, nulls last, with order ID descending as a deterministic tie-breaker.
 
 ---
 

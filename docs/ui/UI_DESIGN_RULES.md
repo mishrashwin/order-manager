@@ -311,8 +311,13 @@ new Sortable(document.getElementById('order-board'), {
 - Status values must be enum names (`OrderStatus.name()`)
 - UI reverts card if PATCH fails
 
-## 6.3 Date Range Defaults
-Dashboard and order list pages default to past 1 month when `startDate`/`endDate` query params are absent.
+## 6.3 Date Range Defaults and Filter State
+- Dashboard defaults to the past month through today and its reset action restores that range.
+- Orders defaults to all paginated history with empty date controls; Reset Date Range clears only dates and retains search, while Clear Search is separate.
+- Keep each page's URL query as its canonical state. Preserve Dashboard and Orders filters independently across navigation and browser history; explicit URL parameters take precedence over stored section state.
+- JavaScript required by a Thymeleaf `th:replace` fragment must be inside the selected fragment root (or included through a separate fragment); sibling script elements are omitted when only the fragment is rendered.
+- Date filters use business `orderDate`; creation timestamps control newest-first ordering only.
+- The Orders table labels its creation timestamp `Created On`, displays `dd MMM yyyy, HH:mm 'IST'` converted from UTC using `app.display.time-zone` (default `Asia/Kolkata`), and uses an em dash when legacy `createdAt` is NULL. Keep the Order Date column as the business date and show a subtle newest-first cue with Created On.
 
 ---
 

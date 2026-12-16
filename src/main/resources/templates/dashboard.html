@@ -64,6 +64,7 @@
         <input type="text" class="form-control form-control-sm" id="dashboardSearchInput"
                placeholder="Search client, PO, product...">
       </div>
+      <input type="hidden" name="page" value="0">
       <input type="date" class="form-control form-control-sm date-input" id="startDate" name="startDate"
              th:value="${#temporals.format(startDate, 'yyyy-MM-dd')}"
              title="Start Date" required>
@@ -81,6 +82,7 @@
       </div>
     </form>
   </div>
+  <div th:if="${filterError}" class="alert alert-warning" role="alert" th:text="${filterError}"></div>
 
   <!-- Order Board -->
   <div class="board">
@@ -166,15 +168,10 @@
 <div th:replace="~{fragments/footer :: footer}"></div>
 
 <script th:inline="javascript">
-  // Reset date range to default (past one month)
+  // Reset the dashboard to its default month range.
   function resetDateRange() {
-    const today = new Date();
-    const oneMonthAgo = new Date(today);
-    oneMonthAgo.setMonth(today.getMonth() - 1);
-
-    const formatDate = (date) => date.toISOString().split('T')[0];
-
-    window.location.href = `/dashboard?startDate=${formatDate(oneMonthAgo)}&endDate=${formatDate(today)}`;
+    sessionStorage.removeItem('orders-dashboard-filters');
+    window.location.href = '/dashboard';
   }
 
   // Parse YYYY-MM-DD as a local date to avoid UTC timezone shifts.

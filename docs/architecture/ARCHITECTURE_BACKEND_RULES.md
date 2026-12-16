@@ -302,6 +302,16 @@ If any guideline is violated:
 ## Dashboard shared company name
 - `GlobalModelAttributes` provides `companyName` to MVC views from the authenticated User's Company. DashboardController and other controllers must not repeat a Company lookup solely to set this shared display attribute; keep Company reads needed for other operations.
 
+## Order creation timestamps and paginated lists
+- Persist `Order.createdAt` as an immutable UTC `OffsetDateTime` set in `@PrePersist`, so MVC, REST, and service persistence paths share one timestamp rule.
+- Before backfilling from a timezone-less timestamp, verify the historical writer/server timezone from operational evidence. If it cannot be verified, block the migration; do not assume UTC from the SQL type or current server configuration.
+- Keep `orderDate` as the business-date filter field. Dashboard queries remain company-scoped DTO projections with batched items; Orders history uses company-scoped database pagination and has no default date predicate.
+- Order list ordering is `createdAt DESC NULLS LAST, id DESC`. For paginated entity lists, fetch only to-one relationships in the page query and batch lazy collections to avoid collection-fetch pagination in memory.
+- Render an Orders-list creation timestamp from the same tenant-scoped paginated row already returned to the view; do not issue per-row timestamp lookups or add collection fetches to the page query.
+- Keep persisted creation timestamps and repository sort instants in UTC. Convert only for display with the centrally configured `app.display.time-zone` (default `Asia/Kolkata`), using `atZoneSameInstant`; never use the JVM or browser default timezone for Created On output.
+- Treat absent date boundaries as no date filter; reject one-sided and inverted ranges with a clear validation message.
+- Parse optional Orders date parameters inside the controller's filter-validation path. Malformed dates should follow the safe all-history fallback and clear date/search model values so displayed controls match the returned query.
+
 - Company Address records are tenant-owned through a required `company_id`; tenant-facing reads and mutations must derive Company ID from `SecurityContextHelper` and use Company-scoped repository queries.
 - Serialize address create/default/deactivate operations by locking the owning Company row. Database partial unique indexes enforce at most one active Bill To and Ship To default per Company; application workflows must preserve exactly one of each.
 - Keep legacy Company address/GSTIN/state columns intact and do not synchronize later Company profile edits into existing Company Address records.
