@@ -341,6 +341,7 @@ If any guideline is violated:
 - Order create/edit Product selections are tenant-owned inputs: resolve every submitted Product ID against the authenticated Company and reject IDs that do not resolve in that Company before saving the order.
 - A PO form may submit IDs but never a Company ID. Resolve every Vendor, Product, Bill To/Ship To address, delivery option, and revision from the authenticated Company. Company-wide default terms are loaded from the authenticated Company configuration and snapshotted on the PO; do not submit a Company ID or per-PO template selection.
 - Recheck active address status before issue; do not refresh already captured address snapshots. Revision history queries must verify the requested PO belongs to the current Company.
+- Keep the Vendor PO Company header address separate from CompanyAddress roles. Snapshot `Company.address` only from the Company resolved through the authenticated tenant; Bill To and Ship To continue to use independently validated CompanyAddress records.
 - A Vendor PO item's selected Unit is part of the PO line and must be persisted as submitted. Use the selected Product's Unit only as a default when the PO line Unit is blank; product resolution must not overwrite an explicit PO line choice.
 
 ## Tenant ownership on catalog form submissions

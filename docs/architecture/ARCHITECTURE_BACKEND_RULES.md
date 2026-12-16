@@ -322,6 +322,8 @@ If any guideline is violated:
 
 ## Vendor PO snapshot and revision rules
 - New and revised POs must resolve Company, Vendor, Product, address, and delivery-term identifiers through Company-scoped repository methods using the authenticated tenant. Resolve default Terms & Conditions from the authenticated Company configuration and persist the resolved text on the PO revision.
+- Snapshot the Company's legacy free-text `Company.address` into a dedicated Vendor PO header address field. Do not derive this header snapshot from Bill To or Ship To. Render the header from that persisted field on both the first page and Terms & Conditions page; render Bill To and Ship To only from their respective snapshots.
+- For historical PO address backfills, populate only DRAFT rows from a nonblank current Company address. Do not rewrite Bill To/Ship To snapshots, issued PDF bytes, or issued-row header data; render an unavailable legacy header snapshot as absent rather than inventing address details.
 - Store issue-time buyer/vendor/address/terms/financial values on the PO revision. Issued PDF generation reads those snapshots and persisted totals; it does not load live Company or Vendor data or calculate tax.
 - DRAFT is the only editable PO status. Amendments create a new revision row and retain the old issued PDF. A Company+PO number+revision unique constraint protects numbering.
 - Money uses BigDecimal and explicit two-decimal HALF_UP rounding. GST place-of-supply uses Bill To and Vendor GST state codes; missing codes follow the documented inter-state fallback. Charge tax treatment must be explicit.

@@ -156,3 +156,14 @@
 |---|---|---|
 | ORD-LIST-01 | Tenant-scoped Orders list uses `OrderService.searchOrderList(...)` and passes `OrderListRow` values to the template | `OrderControllerTest.listOrders_success_defaultsToAllOrderHistory`, `OrderServiceTest.searchOrderList_withoutDates_returnsTenantHistory` |
 | ORD-LIST-02 | Date and search filters reach the list service; invalid or malformed filters clear stale controls and fall back to page-zero history | `OrderControllerTest.listOrders_withDateRange_passesRangeToSearchService`, `listOrders_invalidPartialDates_clearsControlsAndResetsPage`, `listOrders_malformedDate_clearsControlsAndReturnsAllHistory`, `OrderServiceTest.searchOrderList_invalidDateRange_failsClearly` |
+
+## Vendor PO Company header address snapshots
+
+| ID | Scenario | Coverage |
+|---|---|---|
+| VPO-HDR-01 | New PO captures the authenticated Company's complete Company.address separately from default Bill To/Ship To snapshots | `VendorPoServiceTest.createVendorPo_callsSave` |
+| VPO-HDR-02 | Changing Bill To or Ship To does not replace the Company header or the other location snapshot | `VendorPoServiceTest.updateVendorPo_changingBillToKeepsHeaderAndShipToIndependent`, `updateVendorPo_changingShipToKeepsHeaderAndBillToIndependent` |
+| VPO-HDR-03 | Editing Company.address persists through the existing Company edit workflow without rewriting PO Bill To/Ship To snapshots | `CompanyServiceTest.updateCompany_shouldUpdateAllFieldsSuccessfully`, `AdminControllerTest.updateCompany_shouldUpdateCompanyDetailsSuccessfully`, `VendorPoServiceTest.updateVendorPo_companyAddressChangeDoesNotReplaceLocationSnapshots` |
+| VPO-HDR-04 | Revisions clone the independent header snapshot while preserving Bill To, Ship To, and the issued source record | `VendorPoServiceTest.createRevision_keepsPriorVersionAndCopiesDraft` |
+| VPO-HDR-05 | PDF uses the Company header snapshot on the first and Terms pages and keeps Bill To/Ship To bound to their snapshots | `VendorPdfServiceSnapshotTest.rendersFromPersistedSnapshotValues`, `VendorPdfServiceIntegrationTest.generatePdf_rendersIndependentCompanyAndLocationAddressesOnBothPages` |
+| VPO-HDR-06 | V41 backfills only available Company addresses onto drafts and leaves issued PDF bytes and existing location snapshots unchanged | `VendorPoMigrationPostgresTest.v41_backfillsDraftHeaderAddressWithoutChangingIssuedPdf` |

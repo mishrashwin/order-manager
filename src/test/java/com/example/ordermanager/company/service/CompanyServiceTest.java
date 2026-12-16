@@ -233,6 +233,7 @@ class CompanyServiceTest {
     updatedCompany.setName("New Company Name");
     updatedCompany.setBio("New bio description");
     updatedCompany.setGstn("27AAAPL1234C1ZV");
+    updatedCompany.setAddress("Head Office Road\nSuite 4, Mumbai");
 
     when(companyRepository.findById(5L)).thenReturn(Optional.of(existingCompany));
     when(companyRepository.findByName("New Company Name")).thenReturn(Optional.empty());
@@ -244,6 +245,7 @@ class CompanyServiceTest {
     assertThat(result.getName()).isEqualTo("New Company Name");
     assertThat(result.getBio()).isEqualTo("New bio description");
     assertThat(result.getGstn()).isEqualTo("27AAAPL1234C1ZV");
+    assertThat(result.getAddress()).isEqualTo("Head Office Road\nSuite 4, Mumbai");
     verify(companyRepository).save(existingCompany);
   }
 

@@ -32,3 +32,4 @@ Use the repository's actual branch name, as returned by `git branch --show-curre
 
 | Orders rendering with OSIV disabled | [OrdersRendering.md](OrdersRendering.md) | [OrdersRendering-TESTING.md](OrdersRendering-TESTING.md) |
 | Orders list service contract compile fix (main) | [main.md](main.md) | [main-TESTING.md](main-TESTING.md) |
+| Vendor PO Company header address correction | [Vendor_Address_Correction.md](Vendor_Address_Correction.md) | [Vendor_Address_Correction-TESTING.md](Vendor_Address_Correction-TESTING.md) |

@@ -10,6 +10,7 @@ import com.example.ordermanager.utils.SecurityContextHelper;
 import com.example.ordermanager.vendor.entity.Vendor;
 import com.example.ordermanager.vendor.entity.VendorPo;
 import com.example.ordermanager.vendor.entity.VendorPoAddressSnapshot;
+import com.example.ordermanager.vendor.entity.VendorPoCompanyAddressSnapshot;
 import com.example.ordermanager.vendor.entity.VendorPoItem;
 import com.example.ordermanager.vendor.entity.VendorPoStatus;
 import com.example.ordermanager.vendor.dto.VendorPoListRow;
@@ -87,6 +88,7 @@ class VendorPoServiceTest {
     testCompany.setId(1L);
     testCompany.setName("Test Company");
     testCompany.setGstn("COMPANY-GST");
+    testCompany.setAddress("Company Header Road\nSuite HQ");
     lenient().when(helper.extractInitials("Test Company")).thenReturn("TC");
     lenient().when(poNumberSequence.nextNumber(1L, "TC")).thenReturn(1L);
 
@@ -100,6 +102,7 @@ class VendorPoServiceTest {
     defaultAddress.setId(9L);
     defaultAddress.setCompany(testCompany);
     defaultAddress.setNickname("Main");
+    defaultAddress.setAddressLine1("Default Bill and Ship Road");
     defaultAddress.setGstin("ADDRESS-GST");
     defaultAddress.setDrugLicenseNumber("DL-1");
     defaultAddress.setActive(true);
@@ -126,6 +129,16 @@ class VendorPoServiceTest {
     testVendorPo.setPackingTaxable(false);
     testVendorPo.setBillToAddress(defaultAddress);
     testVendorPo.setShipToAddress(defaultAddress);
+    VendorPoAddressSnapshot addressSnapshot = new VendorPoAddressSnapshot();
+    addressSnapshot.setAddressLine1("Existing Bill/Ship Snapshot");
+    addressSnapshot.setGstin("ADDRESS-GST");
+    testVendorPo.setBillToSnapshot(addressSnapshot);
+    VendorPoAddressSnapshot shipSnapshot = new VendorPoAddressSnapshot();
+    shipSnapshot.setAddressLine1("Existing Ship Snapshot");
+    testVendorPo.setShipToSnapshot(shipSnapshot);
+    VendorPoCompanyAddressSnapshot headerSnapshot = new VendorPoCompanyAddressSnapshot();
+    headerSnapshot.setAddress("Company Header Road\nSuite HQ");
+    testVendorPo.setCompanyAddressSnapshot(headerSnapshot);
   }
 
   @Test
@@ -145,7 +158,84 @@ class VendorPoServiceTest {
     assertEquals("TC001", result.getPoNumber());
     assertEquals("ADDRESS-GST", result.getBuyerGstin());
     assertEquals("DL-1", result.getBillToSnapshot().getDrugLicenseNumber());
+    assertEquals("Company Header Road\nSuite HQ",
+        result.getCompanyAddressSnapshot().getAddress());
+    assertEquals("Default Bill and Ship Road", result.getBillToSnapshot().getAddressLine1());
+    assertEquals("Default Bill and Ship Road", result.getShipToSnapshot().getAddressLine1());
     assertEquals("Net 30 days", result.getPaymentTerms());
+  }
+
+  /** Changing the Bill To selection refreshes only its snapshot, not the Company header. */
+  @Test
+  void updateVendorPo_changingBillToKeepsHeaderAndShipToIndependent() {
+    CompanyAddress newBillTo = address(10L, "New Bill To Road");
+    when(companyAddressRepository.findByIdAndCompany_Id(10L, 1L))
+        .thenReturn(Optional.of(newBillTo));
+
+    VendorPo result = updateDraftAddressSelection(newBillTo, null);
+
+    assertEquals("Company Header Road\nSuite HQ",
+        result.getCompanyAddressSnapshot().getAddress());
+    assertEquals("New Bill To Road", result.getBillToSnapshot().getAddressLine1());
+    assertEquals("Existing Ship Snapshot", result.getShipToSnapshot().getAddressLine1());
+  }
+
+  /** Changing the Ship To selection refreshes only its snapshot, not the Company header. */
+  @Test
+  void updateVendorPo_changingShipToKeepsHeaderAndBillToIndependent() {
+    CompanyAddress newShipTo = address(11L, "New Ship To Road");
+    when(companyAddressRepository.findByIdAndCompany_Id(11L, 1L))
+        .thenReturn(Optional.of(newShipTo));
+
+    VendorPo result = updateDraftAddressSelection(null, newShipTo);
+
+    assertEquals("Company Header Road\nSuite HQ",
+        result.getCompanyAddressSnapshot().getAddress());
+    assertEquals("Existing Bill/Ship Snapshot", result.getBillToSnapshot().getAddressLine1());
+    assertEquals("New Ship To Road", result.getShipToSnapshot().getAddressLine1());
+  }
+
+  /** Keeps Bill To and Ship To snapshots unchanged when Company.address is edited. */
+  @Test
+  void updateVendorPo_companyAddressChangeDoesNotReplaceLocationSnapshots() {
+    testCompany.setAddress("Updated Company Header Address");
+
+    VendorPo result = updateDraftAddressSelection(null, null);
+
+    assertEquals("Company Header Road\nSuite HQ",
+        result.getCompanyAddressSnapshot().getAddress());
+    assertEquals("Existing Bill/Ship Snapshot", result.getBillToSnapshot().getAddressLine1());
+    assertEquals("Existing Ship Snapshot", result.getShipToSnapshot().getAddressLine1());
+  }
+
+  /** Builds a same-Company address used to verify independent PO address snapshots. */
+  private CompanyAddress address(Long id, String line1) {
+    CompanyAddress address = new CompanyAddress();
+    address.setId(id);
+    address.setCompany(testCompany);
+    address.setNickname("Alternate " + id);
+    address.setAddressLine1(line1);
+    address.setActive(true);
+    return address;
+  }
+
+  /** Saves a draft with optional new Bill To or Ship To choices through the production service. */
+  private VendorPo updateDraftAddressSelection(CompanyAddress billTo, CompanyAddress shipTo) {
+    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(1L);
+    when(vendorPoRepository.findByIdAndCompany_Id(1L, 1L)).thenReturn(Optional.of(testVendorPo));
+    when(companyRepository.findById(1L)).thenReturn(Optional.of(testCompany));
+    when(vendorPoRepository.save(any(VendorPo.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    VendorPo submitted = new VendorPo();
+    submitted.setBillToAddress(billTo);
+    submitted.setShipToAddress(shipTo);
+    submitted.setFreightIncluded(true);
+    submitted.setFreightTaxable(false);
+    submitted.setFreightAmount(BigDecimal.ZERO);
+    submitted.setPackingIncluded(true);
+    submitted.setPackingTaxable(false);
+    submitted.setPackingAmount(BigDecimal.ZERO);
+
+    return service.updateVendorPo(1L, submitted);
   }
 
   /** Verifies new PO financial snapshots retain explicitly loaded Company assets. */
@@ -485,6 +575,7 @@ class VendorPoServiceTest {
     testVendorPo.setBuyerLogoContentType("image/png");
     testVendorPo.setBuyerSignatureData(new byte[] {3, 4});
     testVendorPo.setBuyerSignatureContentType("image/jpeg");
+    testVendorPo.setIssuedPdf(new byte[] {0x25, 0x50, 0x44, 0x46});
     VendorPoAddressSnapshot frozenAddress = new VendorPoAddressSnapshot();
     frozenAddress.setAddressLine1("Frozen Road");
     testVendorPo.setBillToSnapshot(frozenAddress);
@@ -506,15 +597,22 @@ class VendorPoServiceTest {
     assertEquals(testVendorPo.getPoNumber(), revision.getPoNumber());
     assertArrayEquals(testVendorPo.getBuyerLogoData(), revision.getBuyerLogoData());
     assertArrayEquals(testVendorPo.getBuyerSignatureData(), revision.getBuyerSignatureData());
+    assertArrayEquals(new byte[] {0x25, 0x50, 0x44, 0x46}, testVendorPo.getIssuedPdf());
     assertNotSame(testVendorPo.getBuyerLogoData(), revision.getBuyerLogoData());
     assertNotSame(testVendorPo.getBuyerSignatureData(), revision.getBuyerSignatureData());
     assertNotSame(testVendorPo.getBillToSnapshot(), revision.getBillToSnapshot());
+    assertNotSame(testVendorPo.getCompanyAddressSnapshot(), revision.getCompanyAddressSnapshot());
     assertEquals("Frozen Road", revision.getBillToSnapshot().getAddressLine1());
+    assertEquals("Company Header Road\nSuite HQ",
+        revision.getCompanyAddressSnapshot().getAddress());
     assertEquals(0, new BigDecimal("123.45").compareTo(revision.getTotalAmount()));
     revision.getBuyerLogoData()[0] = 9;
     revision.getBillToSnapshot().setAddressLine1("Changed Road");
+    revision.getCompanyAddressSnapshot().setAddress("Changed Revision Header");
     assertEquals(1, testVendorPo.getBuyerLogoData()[0]);
     assertEquals("Frozen Road", testVendorPo.getBillToSnapshot().getAddressLine1());
+    assertEquals("Company Header Road\nSuite HQ",
+        testVendorPo.getCompanyAddressSnapshot().getAddress());
     verifyNoInteractions(poNumberSequence);
   }
 

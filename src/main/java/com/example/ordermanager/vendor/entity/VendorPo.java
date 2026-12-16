@@ -146,6 +146,10 @@ public class VendorPo {
           column = @Column(name = "ship_to_contact_email", length = 255))})
   private VendorPoAddressSnapshot shipToSnapshot = new VendorPoAddressSnapshot();
 
+  @Embedded
+  private VendorPoCompanyAddressSnapshot companyAddressSnapshot =
+      new VendorPoCompanyAddressSnapshot();
+
   @Column(name = "buyer_company_name", length = 255)
   private String buyerCompanyName;
 

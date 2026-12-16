@@ -478,6 +478,7 @@ class AdminControllerTest {
     updatedCompany.setName("New Company Name");
     updatedCompany.setBio("New bio description");
     updatedCompany.setGstn("27AAAPL1234C1ZV");
+    updatedCompany.setAddress("Head Office Road\nSuite 4, Mumbai");
 
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
     when(companyService.updateCompany(5L, updatedCompany)).thenReturn(existingCompany);

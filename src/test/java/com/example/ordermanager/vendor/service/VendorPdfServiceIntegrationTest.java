@@ -5,8 +5,11 @@ import com.example.ordermanager.company.service.CompanyService;
 import com.example.ordermanager.utils.IndianState;
 import com.example.ordermanager.vendor.entity.Vendor;
 import com.example.ordermanager.vendor.entity.VendorPo;
+import com.example.ordermanager.vendor.entity.VendorPoAddressSnapshot;
+import com.example.ordermanager.vendor.entity.VendorPoCompanyAddressSnapshot;
 import com.example.ordermanager.vendor.entity.VendorPoItem;
 import com.example.ordermanager.vendor.entity.VendorPoStatus;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -297,6 +300,46 @@ class VendorPdfServiceIntegrationTest {
         "Template variable should be processed");
     assertFalse(pdfContent.contains("${vendorPo.vendorName}"),
         "Template variable should be processed");
+  }
+
+  /** Renders separate Company, Bill To, and Ship To snapshots on the PO and Terms pages. */
+  @Test
+  void generatePdf_rendersIndependentCompanyAndLocationAddressesOnBothPages() throws Exception {
+    VendorPoCompanyAddressSnapshot companyAddress = new VendorPoCompanyAddressSnapshot();
+    companyAddress.setAddress("Independent Company Header\nHead Office, Mumbai 400001");
+    testVendorPo.setCompanyAddressSnapshot(companyAddress);
+    testVendorPo.setBuyerCompanyName("Snapshot Buyer");
+    testVendorPo.setBuyerGstin("COMPANY-GST");
+
+    VendorPoAddressSnapshot billTo = new VendorPoAddressSnapshot();
+    billTo.setAddressLine1("Independent Bill To Road");
+    billTo.setCity("Pune");
+    billTo.setGstin("BILL-TO-GST");
+    billTo.setDrugLicenseNumber("BILL-DL");
+    testVendorPo.setBillToSnapshot(billTo);
+
+    VendorPoAddressSnapshot shipTo = new VendorPoAddressSnapshot();
+    shipTo.setAddressLine1("Independent Ship To Road");
+    shipTo.setCity("Nashik");
+    shipTo.setGstin("SHIP-TO-GST");
+    testVendorPo.setShipToSnapshot(shipTo);
+    testVendorPo.setTermsConditionsEnabled(true);
+    testVendorPo.setTermsConditionsSnapshot("[\"Retain supplied terms\"]");
+    testVendorPo.setItems(List.of());
+
+    byte[] pdfBytes = vendorPdfService.generatePdf(testVendorPo);
+    String text;
+    try (PDDocument document = PDDocument.load(pdfBytes)) {
+      text = new PDFTextStripper().getText(document).replaceAll("\\s+", " ");
+      assertTrue(document.getNumberOfPages() >= 2);
+    }
+
+    assertTrue(text.split("Independent Company Header", -1).length - 1 >= 2, text);
+    assertTrue(text.contains("Independent Bill To Road"), text);
+    assertTrue(text.contains("BILL-TO-GST"), text);
+    assertTrue(text.contains("Independent Ship To Road"), text);
+    assertTrue(text.contains("SHIP-TO-GST"), text);
+    assertTrue(text.contains("COMPANY-GST"), text);
   }
 
   @Test
