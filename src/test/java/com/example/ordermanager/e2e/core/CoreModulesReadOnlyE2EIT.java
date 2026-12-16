@@ -479,6 +479,20 @@ class CoreModulesReadOnlyE2EIT extends PlaywrightTestBase {
     if ("Orders".equals(navLabel)) {
       assertTrue(table.innerText().contains(tenant.moduleMarkerPrefix("Clients")));
       assertFalse(table.innerText().contains(otherTenant.moduleMarkerPrefix("Clients")));
+      String tableMarkup = table.evaluate("table => table.outerHTML").toString();
+      assertTrue(tableMarkup.contains(">Product<"));
+      assertTrue(tableMarkup.contains("Order Value"));
+      assertTrue(tableMarkup.contains(">Status<"));
+      assertTrue(tableMarkup.contains("Order Date"));
+      assertTrue(tableMarkup.contains("Delivery Date"));
+      assertTrue(table.locator("tbody").innerText().contains("[2]"), table.locator("tbody").innerText());
+      for (int itemIndex = 1; itemIndex <= 4; itemIndex++) {
+        assertTrue(table.locator("tbody").innerText().contains("ITEM " + itemIndex + " [2]"));
+      }
+      assertTrue(table.locator("tbody").innerText().contains(tenant.products.get(4) + " [1]"));
+      assertTrue(table.locator("tbody").innerText().contains("100.00"));
+      assertTrue(tableMarkup.contains("</tbody>"));
+      assertTrue(page.locator("body").innerText().contains("Total Orders:"));
     }
     if ("Products".equals(navLabel)) {
       assertTrue(table.innerText().contains(tenant.moduleMarkerPrefix("Vendors")));
@@ -576,6 +590,10 @@ class CoreModulesReadOnlyE2EIT extends PlaywrightTestBase {
       vendors.add(vendor);
       orderIds.add(orderId);
       orderSearchValues.add(poOrderNo);
+      if (index <= 4) {
+        jdbcTemplate.update("INSERT INTO order_items (order_id, product_name, quantity, unit_price) "
+            + "VALUES (?, ?, 2, 50.00)", orderId, "ITEM " + index);
+      }
     }
 
     LocalDate historicOrderDate = LocalDate.now().minusDays(90);

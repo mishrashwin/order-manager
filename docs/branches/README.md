@@ -29,3 +29,5 @@ Use the repository's actual branch name, as returned by `git branch --show-curre
 | Dashboard and Orders filtering, creation ordering, and state persistence | [dashboard-orders-filtering.md](dashboard-orders-filtering.md) | [dashboard-orders-filtering-TESTING.md](dashboard-orders-filtering-TESTING.md) |
 
 “Not present” identifies an absent historical testing guide; no historical records are fabricated. Add rows when branch documents are created, and keep links paired for new work.
+
+| Orders rendering with OSIV disabled | [OrdersRendering.md](OrdersRendering.md) | [OrdersRendering-TESTING.md](OrdersRendering-TESTING.md) |

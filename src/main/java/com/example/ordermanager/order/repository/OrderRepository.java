@@ -39,10 +39,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
   @EntityGraph(attributePaths = {"company", "client", "orderItems", "orderItems.product"})
   List<Order> findByCompanyId(Long companyId);
 
-  @EntityGraph(attributePaths = {"company", "client", "orderItems", "orderItems.product"})
   Page<Order> findByCompanyId(Long companyId, Pageable pageable);
 
-  @EntityGraph(attributePaths = {"company", "client", "orderItems", "orderItems.product"})
   @Query("SELECT o FROM Order o LEFT JOIN o.client c WHERE o.company.id = :companyId "
       + "AND o.orderDate BETWEEN :startDate AND :endDate "
       + "AND (LOWER(o.productName) LIKE LOWER(CONCAT('%', :search, '%')) OR "

@@ -330,3 +330,5 @@ If any guideline is violated:
 - Validate submitted entity IDs on both GET and POST paths using a lookup scoped to the authenticated Company. Never trust the Company or entity relationship carried by a bound form object.
 - On updates, copy only editable form fields onto the company-scoped persisted entity; preserve its ID, Company, and server-managed fields. Reject missing or foreign IDs before saving.
 - Resolve every submitted tenant-owned reference, including Product Vendor selections, through the same authenticated Company scope. Reject foreign or nonexistent references before any persistence.
+
+- For paginated order list pages that need item summaries, keep the tenant-scoped page query free of collection fetches. Batch-project item names and quantities for only the returned page IDs, compute display summaries within a service transaction, and pass them to the view through a display DTO. Views must not traverse lazy entity collections when OSIV is disabled.

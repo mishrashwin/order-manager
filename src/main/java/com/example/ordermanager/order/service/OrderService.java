@@ -8,6 +8,7 @@ import com.example.ordermanager.client.repository.ClientRepository;
 import com.example.ordermanager.company.entity.Company;
 import com.example.ordermanager.company.service.CompanyService;
 import com.example.ordermanager.order.entity.Order;
+import com.example.ordermanager.order.dto.OrderListRow;
 import com.example.ordermanager.order.entity.OrderItem;
 import com.example.ordermanager.order.entity.OrderStatus;
 import com.example.ordermanager.order.exception.OrderNotFoundException;
@@ -16,6 +17,7 @@ import com.example.ordermanager.utils.Helper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -78,23 +80,81 @@ public class OrderService {
     return orderRepository.findByCompanyId(companyId, pageable);
   }
 
-  public Page<Order> searchOrders(Long companyId, String search, LocalDate startDate,
-      LocalDate endDate, Pageable pageable) {
-    if ((startDate == null) != (endDate == null)) {
-      throw new IllegalArgumentException("Enter both start and end dates, or clear both dates.");
-    }
-    if (startDate != null && startDate.isAfter(endDate)) {
-      throw new IllegalArgumentException("Start date must be on or before end date.");
-    }
-    boolean hasSearch = search != null && !search.trim().isEmpty();
-    if (startDate == null) {
-      return hasSearch ? orderRepository.searchOrdersWithoutDate(companyId, search.trim(), pageable)
-          : orderRepository.findAllByCompanyIdOrderByCreatedAt(companyId, pageable);
-    }
-    return hasSearch
-        ? orderRepository.searchOrdersByDate(companyId, search.trim(), startDate, endDate, pageable)
-        : orderRepository.findOrdersByCompanyAndDateRange(companyId, startDate, endDate, pageable);
+  @Transactional(readOnly = true)
+public Page<OrderListRow> searchOrderList(
+    Long companyId,
+    String search,
+    LocalDate startDate,
+    LocalDate endDate,
+    Pageable pageable) {
+
+  if ((startDate == null) != (endDate == null)) {
+    throw new IllegalArgumentException(
+        "Enter both start and end dates, or clear both dates.");
   }
+
+  if (startDate != null && startDate.isAfter(endDate)) {
+    throw new IllegalArgumentException(
+        "Start date must be on or before end date.");
+  }
+
+  boolean hasSearch = search != null && !search.trim().isEmpty();
+
+  Page<Order> page;
+
+  if (startDate == null) {
+    page = hasSearch
+        ? orderRepository.searchOrdersWithoutDate(
+            companyId, search.trim(), pageable)
+        : orderRepository.findAllByCompanyIdOrderByCreatedAt(
+            companyId, pageable);
+  } else {
+    page = hasSearch
+        ? orderRepository.searchOrdersByDate(
+            companyId, search.trim(), startDate, endDate, pageable)
+        : orderRepository.findOrdersByCompanyAndDateRange(
+            companyId, startDate, endDate, pageable);
+  }
+
+  if (page.isEmpty()) {
+    return page.map(order -> new OrderListRow(order, "-"));
+  }
+
+  Map<Long, List<DashboardOrderItemDTO>> items =
+      orderRepository.findDashboardItemsByOrderIds(
+          page.getContent().stream()
+              .map(Order::getId)
+              .toList())
+          .stream()
+          .collect(Collectors.groupingBy(
+              DashboardOrderItemDTO::getOrderId));
+
+  return page.map(order -> {
+    List<DashboardOrderItemDTO> orderItems =
+        items.getOrDefault(order.getId(), List.of());
+
+    String summary = orderItems.stream()
+        .filter(item -> item.getProductName() != null)
+        .map(item -> item.getQuantity() == null
+            ? item.getProductName().trim()
+            : item.getProductName().trim()
+                + " [" + item.getQuantity() + "]")
+        .filter(value -> !value.isBlank())
+        .collect(Collectors.joining(", "));
+
+    if (summary.isBlank()) {
+      summary = order.getProductName() == null
+              || order.getProductName().isBlank()
+          ? "-"
+          : order.getQuantity() == null
+              ? order.getProductName()
+              : order.getProductName()
+                  + " [" + order.getQuantity() + "]";
+    }
+
+    return new OrderListRow(order, summary);
+  });
+}
 
   public Order createOrder(Order order) {
     validateOrderDates(order);
