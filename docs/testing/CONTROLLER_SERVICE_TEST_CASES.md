@@ -133,3 +133,7 @@
 - Submit foreign and nonexistent Client, Vendor, and Product IDs; verify the service rejects them before repository save and the controller returns its existing form view with a readable error.
 - For Product create and update, verify Vendor IDs are resolved within the authenticated Company; reject foreign and missing Vendors before saving, while preserving nullable Vendor behavior where supported.
 - Verify updates apply editable fields to the company-scoped entity and preserve Company ownership and server-managed fields. Verify rejected submissions leave foreign records and associations unchanged.
+
+## Orders list display summaries
+- Service coverage: multiple item names/quantities are combined and an itemless order retains the productName/quantity fallback; item projection is batched by page IDs.
+- Production-equivalent E2E profile (spring.jpa.open-in-view=false) verifies product, value, status, dates, table markup, pagination, and tenant isolation.

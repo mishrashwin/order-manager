@@ -353,3 +353,7 @@ If any guideline is violated:
 - For lists rendered as AJAX fragments inside a styled parent page, verify next/previous/page-number clicks are intercepted by the persistent parent and replace only the list container. Confirm the page shell and styles remain present and the requested records/search state is retained.
 - For tables with serial numbers, verify the first row on page two continues after all rows on page one (for example, 11 after a 10-row page), including when the final page is partial.
 - For server-paginated search, verify a matching record beyond page one is returned after submitting a term, results are filtered before pagination, and no other tenant's records can match or appear. Verify blank search restores the full tenant list.
+
+## Orders list lazy-loading regression
+- Keep spring.jpa.open-in-view=false for production-equivalent list rendering tests. Assert a page with multiple item rows and legacy fallback rows renders the complete table and pagination without LazyInitializationException.
+- Paginated orders must not fetch-join item collections. Verify item name/quantity summaries are loaded in one batch for current page IDs and computed before the service transaction closes.
