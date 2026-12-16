@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import com.example.ordermanager.vendor.entity.VendorPo;
 import com.example.ordermanager.vendor.entity.VendorPoAddressSnapshot;
+import com.example.ordermanager.vendor.entity.VendorPoCompanyAddressSnapshot;
 import com.example.ordermanager.vendor.service.impl.VendorPdfServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
@@ -37,8 +38,12 @@ class VendorPdfServiceSnapshotTest {
     VendorPo po = new VendorPo();
     po.setBuyerCompanyName("Snapshot Buyer");
     po.setBuyerGstin("27ABCDE1234F1Z5");
+    VendorPoCompanyAddressSnapshot companyAddress = new VendorPoCompanyAddressSnapshot();
+    companyAddress.setAddress("Company Header Road\nSuite HQ");
+    po.setCompanyAddressSnapshot(companyAddress);
     VendorPoAddressSnapshot address = new VendorPoAddressSnapshot();
     address.setAddressLine1("Frozen Road");
+    address.setGstin("BILL-TO-GST");
     address.setDrugLicenseNumber("DL-1");
     po.setBillToSnapshot(address);
     po.setShipToSnapshot(address);
@@ -58,7 +63,8 @@ class VendorPdfServiceSnapshotTest {
     ArgumentCaptor<Context> context = ArgumentCaptor.forClass(Context.class);
     verify(templateEngine).process(eq("vendor/pdf/vendor_po"), context.capture());
     assertTrue(context.getValue().getVariable("buyerName").equals("Snapshot Buyer"));
-    assertTrue(context.getValue().getVariable("buyerAddress") == address);
+    assertTrue(context.getValue().getVariable("companyHeaderAddress") == companyAddress);
+    assertTrue(context.getValue().getVariable("billToAddress") == address);
     assertTrue(context.getValue().getVariable("finalTotal").equals("12.34"));
     assertTrue(context.getValue().getVariable("amountInWords")
         .equals("Indian Rupees Twelve and Thirty Four Paisa Only"));

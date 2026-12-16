@@ -14,6 +14,7 @@ import com.example.ordermanager.vendor.entity.VendorPo;
 import com.example.ordermanager.vendor.entity.VendorPoItem;
 import com.example.ordermanager.vendor.entity.VendorPoStatus;
 import com.example.ordermanager.vendor.entity.VendorPoAddressSnapshot;
+import com.example.ordermanager.vendor.entity.VendorPoCompanyAddressSnapshot;
 import com.example.ordermanager.vendor.entity.VendorPoTermsTemplate;
 import com.example.ordermanager.vendor.dto.VendorPoListRow;
 import com.example.ordermanager.vendor.dto.VendorPoProductSummaryRow;
@@ -409,11 +410,19 @@ public class VendorPoServiceImpl implements VendorPoService {
     }
     if (target.getId() == null) {
       target.setBuyerCompanyName(company.getName());
+      target.setCompanyAddressSnapshot(toCompanyAddressSnapshot(company.getAddress()));
       target.setBuyerLogoData(copyBytes(company.getLogoData()));
       target.setBuyerLogoContentType(company.getLogoContentType());
       target.setBuyerSignatureData(copyBytes(company.getSignatureData()));
       target.setBuyerSignatureContentType(company.getSignatureContentType());
     }
+  }
+
+  /** Copies the Company's free-text address without deriving it from Bill To or Ship To data. */
+  private VendorPoCompanyAddressSnapshot toCompanyAddressSnapshot(String address) {
+    VendorPoCompanyAddressSnapshot snapshot = new VendorPoCompanyAddressSnapshot();
+    snapshot.setAddress(address);
+    return snapshot;
   }
 
   /** Resolves an active address by tenant and defaults only a missing create selection. */
@@ -546,6 +555,15 @@ public class VendorPoServiceImpl implements VendorPoService {
     copy.setShipToAddress(source.getShipToAddress());
     copy.setBillToSnapshot(copyAddressSnapshot(source.getBillToSnapshot()));
     copy.setShipToSnapshot(copyAddressSnapshot(source.getShipToSnapshot()));
+    VendorPoCompanyAddressSnapshot headerSnapshot = source.getCompanyAddressSnapshot();
+    if (headerSnapshot == null || headerSnapshot.getAddress() == null
+        || headerSnapshot.getAddress().isBlank()) {
+      headerSnapshot = toCompanyAddressSnapshot(
+          source.getCompany() == null ? null : source.getCompany().getAddress());
+    } else {
+      headerSnapshot = copyCompanyAddressSnapshot(headerSnapshot);
+    }
+    copy.setCompanyAddressSnapshot(headerSnapshot);
     copy.setBuyerCompanyName(source.getBuyerCompanyName());
     copy.setBuyerGstin(source.getBuyerGstin());
     copy.setBuyerLogoData(copyBytes(source.getBuyerLogoData()));
@@ -601,6 +619,12 @@ public class VendorPoServiceImpl implements VendorPoService {
       copy.setDrugLicenseNumber(source.getDrugLicenseNumber());
     }
     return copy;
+  }
+
+  /** Copies a Company header address snapshot so a revision cannot mutate its issued source. */
+  private VendorPoCompanyAddressSnapshot copyCompanyAddressSnapshot(
+      VendorPoCompanyAddressSnapshot source) {
+    return toCompanyAddressSnapshot(source == null ? null : source.getAddress());
   }
 
   /** Copies a PO item into a new revision without carrying its database identifier. */

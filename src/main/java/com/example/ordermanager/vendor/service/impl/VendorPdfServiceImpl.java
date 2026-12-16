@@ -62,7 +62,8 @@ public class VendorPdfServiceImpl implements VendorPdfService {
       variables.put("itemColumnWidths", VendorPoPdfColumnWidths.calculate(po.getItems()));
       variables.put("buyerName", safe(po.getBuyerCompanyName()));
       variables.put("buyerGstin", safe(po.getBuyerGstin()));
-      variables.put("buyerAddress", po.getBillToSnapshot());
+      variables.put("companyHeaderAddress", po.getCompanyAddressSnapshot());
+      variables.put("billToAddress", po.getBillToSnapshot());
       variables.put("shipToAddress", po.getShipToSnapshot());
       variables.put("vendorAddress", safe(po.getVendorAddress()));
       variables.put("vendorGstin", safe(po.getVendorGstn()));

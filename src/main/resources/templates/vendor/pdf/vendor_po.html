@@ -170,8 +170,8 @@
           GST: <span th:text="${buyerGstin ?: '-'}"></span>
         </div>
 
-        <div class="address-section" style="margin-top:4px; line-height:1.4;"
-             th:text="${(buyerAddress.addressLine1 ?: '-') + ', ' + (buyerAddress.city ?: '-') + ', ' + (buyerAddress.state ?: '-') + ' ' + (buyerAddress.postalCode ?: '-')}">
+        <div class="address-section" style="margin-top:4px; line-height:1.4; white-space:pre-line;"
+             th:text="${companyHeaderAddress != null and companyHeaderAddress.address != null and !companyHeaderAddress.address.isBlank() ? companyHeaderAddress.address : '-'}">
         </div>
       </td>
 
@@ -216,14 +216,14 @@
   <table class="no-border section">
     <tr>
       <td><strong>Bill To</strong><br/>
-        <span th:text="${buyerAddress.addressLine1 ?: '-'}"></span><br/>
-        <span th:text="${buyerAddress.addressLine2 ?: '-'}"></span><br/>
-        <span th:text="${(buyerAddress.city ?: '-') + ', ' + (buyerAddress.state ?: '-') + ' ' + (buyerAddress.postalCode ?: '-')}"></span><br/>
-        GSTIN: <span th:text="${buyerGstin ?: '-'}"></span><br/>
-        Drug License: <span th:text="${buyerAddress.drugLicenseNumber ?: '-'}"></span>
-        <span th:if="${buyerAddress.contactPersonName != null}"><br/>Contact: <span th:text="${buyerAddress.contactPersonName}"></span></span>
-        <span th:if="${buyerAddress.contactNumber != null}"><br/>Phone: <span th:text="${buyerAddress.contactNumber}"></span></span>
-        <span th:if="${buyerAddress.contactEmail != null}"><br/>Email: <span th:text="${buyerAddress.contactEmail}"></span></span></td>
+        <span th:text="${billToAddress.addressLine1 ?: '-'}"></span><br/>
+        <span th:text="${billToAddress.addressLine2 ?: '-'}"></span><br/>
+        <span th:text="${(billToAddress.city ?: '-') + ', ' + (billToAddress.state ?: '-') + ' ' + (billToAddress.postalCode ?: '-')}"></span><br/>
+        GSTIN: <span th:text="${billToAddress.gstin ?: '-'}"></span><br/>
+        Drug License: <span th:text="${billToAddress.drugLicenseNumber ?: '-'}"></span>
+        <span th:if="${billToAddress.contactPersonName != null}"><br/>Contact: <span th:text="${billToAddress.contactPersonName}"></span></span>
+        <span th:if="${billToAddress.contactNumber != null}"><br/>Phone: <span th:text="${billToAddress.contactNumber}"></span></span>
+        <span th:if="${billToAddress.contactEmail != null}"><br/>Email: <span th:text="${billToAddress.contactEmail}"></span></span></td>
       <td><strong>Ship To</strong><br/>
         <span th:text="${shipToAddress.addressLine1 ?: '-'}"></span><br/>
         <span th:text="${shipToAddress.addressLine2 ?: '-'}"></span><br/>
@@ -391,8 +391,8 @@
         <div>
           GST: <span th:text="${buyerGstin ?: '-'}"></span>
         </div>
-        <div class="address-section" style="margin-top:4px; line-height:1.4;"
-             th:text="${(buyerAddress.addressLine1 ?: '-') + ', ' + (buyerAddress.city ?: '-') + ', ' + (buyerAddress.state ?: '-') + ' ' + (buyerAddress.postalCode ?: '-')}">
+        <div class="address-section" style="margin-top:4px; line-height:1.4; white-space:pre-line;"
+             th:text="${companyHeaderAddress != null and companyHeaderAddress.address != null and !companyHeaderAddress.address.isBlank() ? companyHeaderAddress.address : '-'}">
         </div>
       </td>
 

@@ -16,6 +16,57 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
 /** Verifies additive Vendor PO migrations against a disposable PostgreSQL schema. */
 class VendorPoMigrationPostgresTest {
 
+  /** Backfills only drafts from available Company addresses and leaves issued PDF bytes untouched. */
+  @Test
+  @EnabledIfSystemProperty(named = "vendorPoMigrationTest", matches = "true")
+  void v41_backfillsDraftHeaderAddressWithoutChangingIssuedPdf() throws Exception {
+    String schema = "vendor_po_header_test_" + UUID.randomUUID().toString().replace("-", "");
+    String url =
+        System.getenv().getOrDefault("DB_URL", "jdbc:postgresql://localhost:5432/order_manager_db");
+    String username = System.getenv().getOrDefault("DB_USERNAME", "postgres");
+    String password = System.getenv().getOrDefault("DB_PASSWORD", "postgres");
+    try (Connection connection = DriverManager.getConnection(url, username, password);
+        Statement statement = connection.createStatement()) {
+      statement.execute("CREATE SCHEMA " + schema);
+      statement.execute("SET search_path TO " + schema);
+      statement.execute("CREATE TABLE companies (id BIGINT PRIMARY KEY, address TEXT)");
+      statement.execute("CREATE TABLE vendor_purchase_order (id BIGINT PRIMARY KEY, "
+          + "company_id BIGINT, status VARCHAR(32), issued_pdf BYTEA, "
+          + "bill_to_address_line1 TEXT, ship_to_address_line1 TEXT)");
+      statement.execute("INSERT INTO companies VALUES (1, 'HQ Road, Mumbai'), (2, NULL)");
+      statement.execute("INSERT INTO vendor_purchase_order VALUES "
+          + "(1, 1, 'DRAFT', NULL, 'Existing Bill Draft', 'Existing Ship Draft'), "
+          + "(2, 1, 'SENT', decode('25504446', 'hex'), 'Issued Bill Snapshot', "
+          + "'Issued Ship Snapshot'), (3, 2, 'DRAFT', NULL, NULL, NULL)");
+
+      ScriptUtils.executeSqlScript(connection, new EncodedResource(new ClassPathResource(
+          "db/migration/V41__vendor_po_company_header_address_snapshot.sql")));
+
+      try (ResultSet rows = statement.executeQuery(
+          "SELECT id, company_header_address, issued_pdf, bill_to_address_line1, "
+              + "ship_to_address_line1 FROM vendor_purchase_order ORDER BY id")) {
+        rows.next();
+        assertThat(rows.getString("company_header_address")).isEqualTo("HQ Road, Mumbai");
+        assertThat(rows.getBytes("issued_pdf")).isNull();
+        assertThat(rows.getString("bill_to_address_line1")).isEqualTo("Existing Bill Draft");
+        assertThat(rows.getString("ship_to_address_line1")).isEqualTo("Existing Ship Draft");
+        rows.next();
+        assertThat(rows.getString("company_header_address")).isNull();
+        assertThat(rows.getBytes("issued_pdf")).containsExactly((byte) 0x25, (byte) 0x50,
+            (byte) 0x44, (byte) 0x46);
+        assertThat(rows.getString("bill_to_address_line1")).isEqualTo("Issued Bill Snapshot");
+        assertThat(rows.getString("ship_to_address_line1")).isEqualTo("Issued Ship Snapshot");
+        rows.next();
+        assertThat(rows.getString("company_header_address")).isNull();
+      }
+    } finally {
+      try (Connection cleanup = DriverManager.getConnection(url, username, password);
+          Statement statement = cleanup.createStatement()) {
+        statement.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+      }
+    }
+  }
+
   /** Applies V34–V36 to a legacy-shaped schema and verifies snapshots, backfill, and decimals. */
   @Test
   @EnabledIfSystemProperty(named = "vendorPoMigrationTest", matches = "true")
