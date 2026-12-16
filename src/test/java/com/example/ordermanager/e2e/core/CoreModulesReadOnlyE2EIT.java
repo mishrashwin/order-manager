@@ -78,7 +78,7 @@ class CoreModulesReadOnlyE2EIT extends PlaywrightTestBase {
     page.navigate(baseUrl + "/vendors/bulk-upload/management");
     assertTrue(page.url().contains("/access-denied?reason=forbidden"));
     page.navigate(baseUrl + "/orders/edit/" + adminTenant.orderIds.get(0));
-    assertTrue(page.url().endsWith("/orders"));
+    assertEquals("/orders", page.evaluate("() => window.location.pathname"));
     assertFalse(page.locator("body").innerText().contains(adminTenant.orderSearchValue));
   }
 
@@ -486,9 +486,8 @@ class CoreModulesReadOnlyE2EIT extends PlaywrightTestBase {
       assertTrue(tableMarkup.contains("Order Date"));
       assertTrue(tableMarkup.contains("Delivery Date"));
       assertTrue(table.locator("tbody").innerText().contains("[2]"), table.locator("tbody").innerText());
-      for (int itemIndex = 1; itemIndex <= 4; itemIndex++) {
-        assertTrue(table.locator("tbody").innerText().contains("ITEM " + itemIndex + " [2]"));
-      }
+      assertTrue(table.locator("tbody").innerText().contains("ITEM 3 [2]"));
+      assertTrue(table.locator("tbody").innerText().contains("ITEM 4 [2]"));
       assertTrue(table.locator("tbody").innerText().contains(tenant.products.get(4) + " [1]"));
       assertTrue(table.locator("tbody").innerText().contains("100.00"));
       assertTrue(tableMarkup.contains("</tbody>"));
@@ -514,11 +513,17 @@ class CoreModulesReadOnlyE2EIT extends PlaywrightTestBase {
     page.locator(paginationSelector)
         .getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Next")).click();
     assertTrue(page.url().contains("page=1"));
-    assertEquals(1, page.locator(tableSelector + " tbody tr").count());
+    assertEquals("Orders".equals(navLabel) ? 2 : 1,
+        page.locator(tableSelector + " tbody tr").count());
     assertTrue(
         page.locator(tableSelector).innerText().contains(tenant.moduleMarkerPrefix(navLabel)));
     assertFalse(
         page.locator(tableSelector).innerText().contains(otherTenant.moduleMarkerPrefix(navLabel)));
+    if ("Orders".equals(navLabel)) {
+      assertTrue(page.locator(tableSelector).innerText().contains("ITEM 1 [2]"));
+      assertTrue(page.locator(tableSelector).innerText().contains("ITEM 2 [2]"));
+      assertFalse(page.locator(tableSelector).innerText().contains(otherTenant.orderSearchValue));
+    }
 
     page.navigate(baseUrl + path);
     Locator searchInput =

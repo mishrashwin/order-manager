@@ -44,6 +44,8 @@ import org.springframework.ui.Model;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
+import static org.mockito.ArgumentMatchers.isNull;
+
 @ExtendWith(MockitoExtension.class)
 class OrderControllerTest {
 
@@ -149,12 +151,12 @@ void listOrders_success_defaultsToAllOrderHistory() {
   /** Clears invalid date and search values when the controller falls back to unfiltered history. */
   @Test
   void listOrders_invalidPartialDates_clearsControlsAndResetsPage() {
-    List<Order> allHistory = List.of(new Order());
+    List<OrderListRow> allHistory = List.of(new OrderListRow(new Order(), "-"));
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
-    when(orderService.searchOrders(5L, "stale term", LocalDate.of(2025, 1, 10), null,
+    when(orderService.searchOrderList(5L, "stale term", LocalDate.of(2025, 1, 10), null,
         PageRequest.of(4, 10))).thenThrow(
             new IllegalArgumentException("Enter both start and end dates, or clear both dates."));
-    when(orderService.searchOrders(5L, null, null, null, PageRequest.of(0, 10)))
+    when(orderService.searchOrderList(5L, null, null, null, PageRequest.of(0, 10)))
         .thenReturn(new PageImpl<>(allHistory));
 
     Model model = new ConcurrentModel();
@@ -167,15 +169,15 @@ void listOrders_success_defaultsToAllOrderHistory() {
     assertThat(model.getAttribute("currentPage")).isEqualTo(1);
     assertThat(model.getAttribute("filterError"))
         .isEqualTo("Enter both start and end dates, or clear both dates.");
-    verify(orderService).searchOrders(5L, null, null, null, PageRequest.of(0, 10));
+    verify(orderService).searchOrderList(5L, null, null, null, PageRequest.of(0, 10));
   }
 
   /** Clears malformed dates and search before rendering the all-history fallback. */
   @Test
   void listOrders_malformedDate_clearsControlsAndReturnsAllHistory() {
-    List<Order> allHistory = List.of(new Order());
+    List<OrderListRow> allHistory = List.of(new OrderListRow(new Order(), "-"));
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
-    when(orderService.searchOrders(5L, null, null, null, PageRequest.of(0, 10)))
+    when(orderService.searchOrderList(5L, null, null, null, PageRequest.of(0, 10)))
         .thenReturn(new PageImpl<>(allHistory));
 
     Model model = new ConcurrentModel();
@@ -186,7 +188,7 @@ void listOrders_success_defaultsToAllOrderHistory() {
     assertThat(model.getAttribute("endDate")).isNull();
     assertThat(model.getAttribute("search")).isNull();
     assertThat(model.getAttribute("filterError")).isEqualTo("Enter dates using yyyy-MM-dd format.");
-    verify(orderService).searchOrders(5L, null, null, null, PageRequest.of(0, 10));
+    verify(orderService).searchOrderList(5L, null, null, null, PageRequest.of(0, 10));
   }
 
   @Test

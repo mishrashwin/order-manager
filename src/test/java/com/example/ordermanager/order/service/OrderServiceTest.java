@@ -123,27 +123,31 @@ class OrderServiceTest {
 
   /** Uses an unfiltered, company-scoped paginated query when Orders dates are absent. */
   @Test
-  void searchOrders_withoutDates_returnsTenantHistory() {
+  void searchOrderList_withoutDates_returnsTenantHistory() {
     org.springframework.data.domain.Pageable pageable =
         org.springframework.data.domain.PageRequest.of(0, 10);
     org.springframework.data.domain.Page<Order> expected =
         new org.springframework.data.domain.PageImpl<>(List.of(new Order()));
     when(orderRepository.findAllByCompanyIdOrderByCreatedAt(5L, pageable)).thenReturn(expected);
 
-    assertThat(orderService.searchOrders(5L, null, null, null, pageable)).isSameAs(expected);
+    Page<OrderListRow> result = orderService.searchOrderList(5L, null, null, null, pageable);
+
+    assertThat(result.getContent()).hasSize(1);
+    assertThat(result.getContent().get(0).order()).isSameAs(expected.getContent().get(0));
+    assertThat(result.getContent().get(0).displayProductSummary()).isEqualTo("-");
     verify(orderRepository).findAllByCompanyIdOrderByCreatedAt(5L, pageable);
   }
 
   /** Rejects one-sided or inverted ranges instead of quietly applying a default month. */
   @Test
-  void searchOrders_invalidDateRange_failsClearly() {
+  void searchOrderList_invalidDateRange_failsClearly() {
     org.springframework.data.domain.Pageable pageable =
         org.springframework.data.domain.PageRequest.of(0, 10);
 
-    assertThatThrownBy(() -> orderService.searchOrders(5L, null, START, null, pageable))
+    assertThatThrownBy(() -> orderService.searchOrderList(5L, null, START, null, pageable))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage("Enter both start and end dates, or clear both dates.");
-    assertThatThrownBy(() -> orderService.searchOrders(5L, null, END, START, pageable))
+    assertThatThrownBy(() -> orderService.searchOrderList(5L, null, END, START, pageable))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage("Start date must be on or before end date.");
   }

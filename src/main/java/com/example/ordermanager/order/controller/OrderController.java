@@ -3,6 +3,7 @@ package com.example.ordermanager.order.controller;
 import com.example.ordermanager.order.entity.Order;
 import com.example.ordermanager.order.entity.OrderItem;
 import com.example.ordermanager.order.entity.OrderStatus;
+import com.example.ordermanager.order.dto.OrderListRow;
 import com.example.ordermanager.order.service.OrderActivityService;
 import com.example.ordermanager.client.service.ClientService;
 import com.example.ordermanager.order.service.OrderService;
@@ -60,16 +61,16 @@ public class OrderController {
     Long companyId = securityContextHelper.getCompanyIdFromContext();
 
     Pageable pageable = PageRequest.of(Math.max(0, page), size > 0 ? size : 10);
-    Page<Order> ordersPage;
+    Page<OrderListRow> ordersPage;
     LocalDate start = null;
     LocalDate end = null;
     try {
       start = parseOptionalDate(startDate);
       end = parseOptionalDate(endDate);
-      ordersPage = orderService.searchOrders(companyId, search, start, end, pageable);
+      ordersPage = orderService.searchOrderList(companyId, search, start, end, pageable);
     } catch (IllegalArgumentException e) {
       model.addAttribute("filterError", e.getMessage());
-      ordersPage = orderService.searchOrders(companyId, null, null, null,
+      ordersPage = orderService.searchOrderList(companyId, null, null, null,
           PageRequest.of(0, size > 0 ? size : 10));
       page = 0;
       start = null;

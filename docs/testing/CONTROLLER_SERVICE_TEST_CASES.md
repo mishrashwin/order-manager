@@ -149,3 +149,10 @@
 - Playwright regression `CoreModulesReadOnlyE2EIT.dashboardCustomRange_survivesClientsVendorsRefreshAndIndependentOrdersFilters` covers Dashboard → Clients/Vendors → Dashboard, refresh, Orders filter independence, URL/storage state, displayed orders, and Dashboard reset.
 - Playwright regressions `CoreModulesReadOnlyE2EIT.ordersCustomFilters_surviveNavigationRefreshAndFilteredPagination` and `ordersCreationOrderingAndMalformedDates_areStableAndHandled` cover Orders state restoration through Clients/Vendors and refresh, filtered page two, deterministic created-time ordering with ties/nulls, and malformed dates.
 - Verify Order `@PrePersist` initializes UTC `createdAt` through MVC/service/REST persistence and later updates preserve the original instant. PostgreSQL V40 backfill uses earliest same-company `CREATED` activity and leaves unmatched legacy orders NULL.
+
+## Orders list service contract tests
+
+| ID | Scenario | Coverage |
+|---|---|---|
+| ORD-LIST-01 | Tenant-scoped Orders list uses `OrderService.searchOrderList(...)` and passes `OrderListRow` values to the template | `OrderControllerTest.listOrders_success_defaultsToAllOrderHistory`, `OrderServiceTest.searchOrderList_withoutDates_returnsTenantHistory` |
+| ORD-LIST-02 | Date and search filters reach the list service; invalid or malformed filters clear stale controls and fall back to page-zero history | `OrderControllerTest.listOrders_withDateRange_passesRangeToSearchService`, `listOrders_invalidPartialDates_clearsControlsAndResetsPage`, `listOrders_malformedDate_clearsControlsAndReturnsAllHistory`, `OrderServiceTest.searchOrderList_invalidDateRange_failsClearly` |
