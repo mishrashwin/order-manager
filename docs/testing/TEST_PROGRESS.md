@@ -765,30 +765,30 @@ Notes
 - Historical authentication attempt: **Blocked** because `E2E_DB_USERNAME` and `E2E_DB_PASSWORD` were not configured in that execution. It was superseded by the successful Phase 1 validation summarized below.
 - See [`../branches/playwright_e2e-TESTING.md`](../branches/playwright_e2e-TESTING.md) for setup, scenarios, and final evidence.
 
-# 2026-12-06 — Tenant-scoped edit form lookups
+# 2026-12-06 ï¿½ Tenant-scoped edit form lookups
 - Closed direct-ID cross-tenant disclosure in Client, Product, and Vendor edit-form GET handlers by resolving the authenticated Company and querying through company-scoped service lookups.
 - Added owned/foreign controller regressions and scoped service lookup tests; user-facing edit form behavior and safe collection redirects are retained.
 - Historical note: validation results were pending when this entry was first written; later focused, standard, and guarded E2E results are recorded below.
 
-## Historical security-fix validation attempt — browser result superseded below — 2026-12-06
+## Historical security-fix validation attempt ï¿½ browser result superseded below ï¿½ 2026-12-06
 - Focused Client/Product/Vendor controller and service suite: **Pass**, 55 tests, 0 failures, 0 errors, 0 skipped (`mvn -s target/maven-settings-e2e.xml "-Dformatter.skip=true" "-Dtest=ClientControllerTest,ClientServiceTest,ProductControllerTest,VendorControllerTest,VendorServiceTest" test`).
 - Standard Maven suite: **Pass**, 420 tests, 0 failures, 0 errors, 3 skipped (`mvn -s target/maven-settings-e2e.xml "-Dformatter.skip=true" test`).
 - Guarded E2E profile: **Blocked**, dedicated E2E credentials are unset. The E2E database guard suite passed 6/6. Authentication E2E ran 5 test cases with 5 context-start errors before browser tests; the focused tenant edit E2E class ran 3 cases with 3 context-start errors. Spring attempted local PostgreSQL authentication as the unresolved literal `${E2E_DB_USERNAME}` and PostgreSQL rejected it before Flyway could acquire a connection. No test fixture SQL ran, and no database data/schema was changed. Set valid E2E-only credentials before rerunning.
 - E2E screenshots/traces: Not produced because Spring context startup failed before any browser test method ran.
 - Formatter: Maven reported `Formatting is skipped` in all runs (`-Dformatter.skip=true`); existing dirty `OrderController.java` content was preserved.
 
-## Historical E2E baseline before Phase 2 — superseded
+## Historical E2E baseline before Phase 2 ï¿½ superseded
 - Reported `mvn -Pe2e verify`: **BUILD SUCCESS**, authentication 5 passed, database safety guard 6 passed, tenant edit lookup security 3 passed; 14 total passed, 0 failures, 0 errors, 0 skipped.
 - This supersedes the earlier credential-blocked attempt recorded above. The latest run confirms the browser cases for owned and foreign direct Client, Product, and Vendor edit URLs passed.
 - The current shell environment does not provide `E2E_DB_USERNAME` or `E2E_DB_PASSWORD`; keep Phase 2 E2E execution gated on those values and the database guard.
 
-# Historical Phase 2 implementation and validation attempt — superseded by final results below
+# Historical Phase 2 implementation and validation attempt ï¿½ superseded by final results below
 - Added `CoreModulesReadOnlyE2EIT`: two populated tenants with USER/ADMIN accounts and a third empty tenant; 11 tenant-owned current records per core list plus historical orders; unique synthetic data only.
 - Browser scenarios cover dashboard/list navigation, Dashboard order search, Orders date filter, server search and pagination for Orders/Products/Clients/Vendors, empty states, tenant visibility on both page boundaries and searches, foreign Order direct URL behavior, and USER/ADMIN access differences. Existing direct Client/Product/Vendor edit URL security tests remain in the E2E suite.
 - Source inspection confirmed no separate read-only detail routes for these modules. Dashboard's Order Details modal depends on a CDN Bootstrap bundle blocked by the test network barrier; product Order links lead to edit forms. Both are deferred under the read-only/no-external-network boundary.
 - Phase 2 test sources compile successfully. Guard suite: 6 passed. Standard suite: 420 passed, 0 failures/errors, 3 skipped.
 - Historical Phase 2 attempt: focused and complete E2E verification were **Blocked/not run** because that shell had no `E2E_DB_USERNAME` or `E2E_DB_PASSWORD`. No other database was used. This attempt was superseded by the successful Phase 2 validation below.
-- Exact Phase 2 validation commands: `mvn -s target/maven-settings-e2e.xml -Pe2e "-Dformatter.skip=true" -DskipTests test-compile` — Pass; `mvn -s target/maven-settings-e2e.xml -Pe2e "-Dit.test=E2EDatabaseGuardE2EIT" "-Dformatter.skip=true" verify` — Pass, 6/6; `mvn -s target/maven-settings-e2e.xml "-Dformatter.skip=true" test` — Pass, 420 tests, 0 failures/errors, 3 skipped.
+- Exact Phase 2 validation commands: `mvn -s target/maven-settings-e2e.xml -Pe2e "-Dformatter.skip=true" -DskipTests test-compile` ï¿½ Pass; `mvn -s target/maven-settings-e2e.xml -Pe2e "-Dit.test=E2EDatabaseGuardE2EIT" "-Dformatter.skip=true" verify` ï¿½ Pass, 6/6; `mvn -s target/maven-settings-e2e.xml "-Dformatter.skip=true" test` ï¿½ Pass, 420 tests, 0 failures/errors, 3 skipped.
 - Focused and complete Phase 2 browser Maven commands were not started because the current process has no dedicated E2E credentials; no database connection was attempted during Phase 2 validation.
 
 # Phase 2 Playwright completion and open findings (2026-12-06)
@@ -800,7 +800,7 @@ Notes
 - Both findings are documented and remain open for separate review. Phase 2 implementation and validation are complete; warnings were not hidden or suppressed.
 
 
-## Final Playwright Phase 1/2 validation summary — 2026-12-06
+## Final Playwright Phase 1/2 validation summary ï¿½ 2026-12-06
 - Phase 1: authentication **5 passed**, database guard **6 passed**, combined E2E **11 passed**, 0 failures/errors/skips; standard suite **410 passed**, 0 failures/errors, 3 skipped.
 - Phase 2: focused Core Modules **4 passed**, combined E2E **18 passed**, 0 failures/errors/skips; standard suite **420 passed**, 0 failures/errors, 3 skipped.
 - git diff --check: **Pass**.
