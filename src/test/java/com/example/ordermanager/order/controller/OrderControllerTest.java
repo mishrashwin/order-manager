@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.example.ordermanager.client.entity.Client;
 import com.example.ordermanager.client.service.ClientService;
 import com.example.ordermanager.order.entity.Order;
+import com.example.ordermanager.order.dto.OrderListRow;
 import com.example.ordermanager.order.entity.OrderItem;
 import com.example.ordermanager.order.entity.OrderStatus;
 import com.example.ordermanager.order.service.OrderActivityService;
@@ -67,29 +68,32 @@ class OrderControllerTest {
   void listOrders_success_returnsOrderListWithDefaultDateRange() {
     List<Order> orders = Arrays.asList(new Order(), new Order());
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
-    when(orderService.searchOrders(eq(5L), eq(null), any(LocalDate.class), any(LocalDate.class),
-        any(Pageable.class))).thenReturn(new PageImpl<>(orders));
+    when(orderService.searchOrderList(eq(5L), eq(null), any(LocalDate.class), any(LocalDate.class),
+        any(Pageable.class))).thenReturn(new PageImpl<>(orders.stream()
+            .map(order -> new OrderListRow(order, "-" )).toList()));
 
     Model model = new ConcurrentModel();
     String view = orderController.listOrders(null, null, null, 0, 10, model);
 
     assertThat(view).isEqualTo("orders/list");
-    assertThat(model.getAttribute("orders")).isEqualTo(orders);
+    assertThat(model.getAttribute("orders")).isEqualTo(new PageImpl<>(orders.stream()
+        .map(order -> new OrderListRow(order, "-")).toList()).getContent());
   }
 
   @Test
   void listOrders_withDateRange_passesRangeToSearchService() {
     List<Order> orders = List.of(new Order());
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
-    when(orderService.searchOrders(eq(5L), eq("widget"), eq(LocalDate.of(2025, 1, 10)),
-        eq(LocalDate.of(2025, 1, 20)), any(Pageable.class))).thenReturn(new PageImpl<>(orders));
+    when(orderService.searchOrderList(eq(5L), eq("widget"), eq(LocalDate.of(2025, 1, 10)),
+        eq(LocalDate.of(2025, 1, 20)), any(Pageable.class))).thenReturn(new PageImpl<>(orders.stream()
+            .map(order -> new OrderListRow(order, "-")).toList()));
 
     Model model = new ConcurrentModel();
     String view = orderController.listOrders("2025-01-10", "2025-01-20", "widget", 0, 10, model);
 
     assertThat(view).isEqualTo("orders/list");
-    assertThat(model.getAttribute("orders")).isEqualTo(orders);
-    verify(orderService).searchOrders(5L, "widget", LocalDate.of(2025, 1, 10),
+    assertThat(((List<?>) model.getAttribute("orders"))).hasSize(1);
+    verify(orderService).searchOrderList(5L, "widget", LocalDate.of(2025, 1, 10),
         LocalDate.of(2025, 1, 20), PageRequest.of(0, 10));
   }
 

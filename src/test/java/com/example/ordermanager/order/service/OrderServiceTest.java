@@ -16,6 +16,7 @@ import com.example.ordermanager.client.entity.Client;
 import com.example.ordermanager.client.repository.ClientRepository;
 import com.example.ordermanager.company.entity.Company;
 import com.example.ordermanager.order.entity.Order;
+import com.example.ordermanager.order.dto.OrderListRow;
 import com.example.ordermanager.order.entity.OrderItem;
 import com.example.ordermanager.order.entity.OrderStatus;
 import com.example.ordermanager.order.repository.OrderRepository;
@@ -29,6 +30,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 /**
  * Tests for OrderService statistics methods introduced for the Admin Order Statistics page, and
@@ -129,6 +133,29 @@ class OrderServiceTest {
 
     assertThat(order.getDisplayProductSummary()).isEqualTo("Legacy [1]");
     assertThat(order.getDisplayQuantitySummary()).isEqualTo("1");
+  }
+
+  /** Verifies multi-item summaries and the legacy fallback for an order without item records. */
+  @Test
+  void searchOrderList_batchesItemSummariesAndFallsBackToLegacyFields() {
+    Order withItems = new Order("Client", "Legacy", 9, 100.0, OrderStatus.CREATED, START, END);
+    withItems.setId(21L);
+    Order withoutItems = new Order("Client", "Legacy Product", 3, 100.0, OrderStatus.CREATED,
+        START, END);
+    withoutItems.setId(22L);
+    PageRequest pageable = PageRequest.of(0, 10);
+    when(orderRepository.findByCompanyIdAndOrderDateBetween(eq(5L), any(LocalDate.class),
+        any(LocalDate.class), eq(pageable)))
+        .thenReturn(new PageImpl<>(List.of(withItems, withoutItems)));
+    when(orderRepository.findDashboardItemsByOrderIds(List.of(21L, 22L))).thenReturn(List.of(
+        new DashboardOrderItemDTO(21L, " Alpha ", 2),
+        new DashboardOrderItemDTO(21L, "Beta", 4)));
+
+    Page<OrderListRow> result = orderService.searchOrderList(5L, null, START, END, pageable);
+
+    assertThat(result.getContent()).extracting(OrderListRow::displayProductSummary)
+        .containsExactly("Alpha [2], Beta [4]", "Legacy Product [3]");
+    verify(orderRepository).findDashboardItemsByOrderIds(List.of(21L, 22L));
   }
 
   /** Preserves the seven-day inclusive cutoff, overdue inclusion, and final-status exclusion. */

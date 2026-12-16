@@ -28,3 +28,5 @@ Use the repository's actual branch name, as returned by `git branch --show-curre
 | Playwright Java E2E foundation and core read-only coverage — Phases 1 and 2 | [playwright_e2e.md](playwright_e2e.md) | [playwright_e2e-TESTING.md](playwright_e2e-TESTING.md) |
 
 “Not present” identifies an absent historical testing guide; no historical records are fabricated. Add rows when branch documents are created, and keep links paired for new work.
+
+| Orders rendering with OSIV disabled | [OrdersRendering.md](OrdersRendering.md) | [OrdersRendering-TESTING.md](OrdersRendering-TESTING.md) |
