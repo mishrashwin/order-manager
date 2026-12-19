@@ -87,12 +87,11 @@
             </div>
 
             <div class="col-12 mb-4">
-                <label class="form-label text-muted"><i class="bi bi-geo-alt"></i> Default Bill To Address</label>
-                <p class="lead" th:if="${billToAddress != null and !billToAddressDisplay.isEmpty()}"
-                   th:text="${billToAddressDisplay}"
+                <label class="form-label text-muted"><i class="bi bi-geo-alt"></i> Company Address</label>
+                <p class="lead" th:if="${company.address != null and !company.address.isBlank()}"
+                   th:text="${company.address}"
                    style="white-space: pre-wrap;"></p>
-                <p class="text-muted fst-italic" th:if="${billToAddress == null}">No active default Bill To address.</p>
-                <p class="text-muted fst-italic" th:if="${billToAddress != null and billToAddressDisplay.isEmpty()}">The active default Bill To address has no address details.</p>
+                <p class="text-muted fst-italic" th:if="${company.address == null or company.address.isBlank()}">No company address provided.</p>
             </div>
 
             <div class="col-md-6 mb-4">
