@@ -296,21 +296,14 @@ public class AdminController {
     return "admin/order-statistics";
   }
 
-  /** Loads Company Details and the current active default Bill To address for display. */
+  /** Loads Company Details using the Company's own profile address. */
   @GetMapping("/company")
   public String viewCompany(Model model) {
     Long companyId = securityContextHelper.getCompanyIdFromContext();
     Company company = companyService.getCompanyWithAssets(companyId)
         .orElseThrow(() -> new IllegalArgumentException("Company not found"));
     model.addAttribute("company", company);
-    CompanyAddress billToAddress = companyAddressService.getDefaultBillToAddress().orElse(null);
-    model.addAttribute("billToAddress", billToAddress);
-    model.addAttribute("billToAddressDisplay", formatAddress(billToAddress));
-    model
-        .addAttribute("companyDisplayGstin",
-            billToAddress != null && billToAddress.getGstin() != null
-                && !billToAddress.getGstin().isBlank() ? billToAddress.getGstin()
-                    : company.getGstn());
+    model.addAttribute("companyDisplayGstin", company.getGstn());
     model.addAttribute("logoBase64", toBase64(company.getLogoData(), company.getLogoContentType()));
     model.addAttribute("signatureBase64",
         toBase64(company.getSignatureData(), company.getSignatureContentType()));

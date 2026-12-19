@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.example.ordermanager.admin.dto.ClientOrderStatDTO;
@@ -424,46 +425,44 @@ class AdminControllerTest {
     assertThat(model.getAttribute("companyId")).isEqualTo(5L);
   }
 
-  /** Supplies Company Details with the current Bill To address instead of stale legacy fields. */
+  /** Uses the Company profile address and GSTIN independently of managed location addresses. */
   @Test
-  void viewCompany_displaysActiveBillToAddress() {
+  void viewCompany_displaysCompanyAddressAndGstinWithoutLoadingManagedAddresses() {
     Company company = new Company();
     company.setId(5L);
-    company.setAddress("Stale legacy address");
+    company.setAddress("Head Office Road\nSuite 4, Mumbai");
     company.setGstn("LEGACY-GSTIN");
-    CompanyAddress billTo = new CompanyAddress();
-    billTo.setAddressLine1("12 Current Road");
-    billTo.setGstin("27CURRENTGSTIN");
     when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
     when(companyService.getCompanyWithAssets(5L)).thenReturn(Optional.of(company));
-    when(companyAddressService.getDefaultBillToAddress()).thenReturn(Optional.of(billTo));
 
     Model model = new ConcurrentModel();
     String view = adminController.viewCompany(model);
 
     assertThat(view).isEqualTo("admin/company/view");
-    assertThat(model.getAttribute("billToAddress")).isSameAs(billTo);
-    assertThat(model.getAttribute("billToAddressDisplay")).isEqualTo("12 Current Road, India");
-    assertThat(model.getAttribute("companyDisplayGstin")).isEqualTo("27CURRENTGSTIN");
+    assertThat(((Company) model.getAttribute("company")).getAddress())
+        .isEqualTo("Head Office Road\nSuite 4, Mumbai");
+    assertThat(model.getAttribute("companyDisplayGstin")).isEqualTo("LEGACY-GSTIN");
+    verifyNoInteractions(companyAddressService);
     verify(companyService).getCompanyWithAssets(5L);
   }
 
-  /** Falls back to the legacy Company GSTIN when the active Bill To address has none. */
+  /** Keeps null and blank Company profile addresses safe for the Details template. */
   @Test
-  void viewCompany_usesLegacyGstinCompatibilityFallback() {
-    Company company = new Company();
-    company.setId(5L);
-    company.setGstn("LEGACY-GSTIN");
-    CompanyAddress billTo = new CompanyAddress();
-    when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
-    when(companyService.getCompanyWithAssets(5L)).thenReturn(Optional.of(company));
-    when(companyAddressService.getDefaultBillToAddress()).thenReturn(Optional.of(billTo));
+  void viewCompany_allowsNullAndBlankCompanyAddress() {
+    for (String address : new String[] {null, "   "}) {
+      Company company = new Company();
+      company.setId(5L);
+      company.setAddress(address);
+      company.setGstn("COMPANY-GSTIN");
+      when(securityContextHelper.getCompanyIdFromContext()).thenReturn(5L);
+      when(companyService.getCompanyWithAssets(5L)).thenReturn(Optional.of(company));
 
-    Model model = new ConcurrentModel();
-    adminController.viewCompany(model);
-
-    assertThat(model.getAttribute("companyDisplayGstin")).isEqualTo("LEGACY-GSTIN");
-    verify(companyService).getCompanyWithAssets(5L);
+      Model model = new ConcurrentModel();
+      assertThat(adminController.viewCompany(model)).isEqualTo("admin/company/view");
+      assertThat(((Company) model.getAttribute("company")).getAddress()).isEqualTo(address);
+      assertThat(model.getAttribute("companyDisplayGstin")).isEqualTo("COMPANY-GSTIN");
+    }
+    verifyNoInteractions(companyAddressService);
   }
 
   @Test
