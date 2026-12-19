@@ -103,7 +103,7 @@
             <!-- Right: User Info & Logout -->
             <ul class="navbar-nav ms-auto">
                 <!-- User Welcome -->
-                <li class="nav-item d-flex align-items-center"
+                <li id="navbar-user-greeting" class="nav-item d-flex align-items-center"
                     th:if="${#authorization.expression('isAuthenticated()')}">
                     <span class="navbar-user-info">
                         <i class="bi bi-person-circle"></i>
@@ -112,7 +112,8 @@
                 </li>
 
                 <!-- Logout Button -->
-                <li class="nav-item" th:if="${#authorization.expression('isAuthenticated()')}">
+                <li id="navbar-logout" class="nav-item"
+                    th:if="${#authorization.expression('isAuthenticated()')}">
                     <form th:action="@{/logout}" method="post" class="d-inline">
                         <button type="submit" class="btn btn-outline-light btn-sm">
                             <i class="bi bi-box-arrow-right"></i> Logout
@@ -166,6 +167,10 @@
     });
   })();
 </script>
+<script th:if="${#authorization.expression('isAuthenticated()')}"
+        th:src="@{/js/session-heartbeat.js}"
+        th:attr="data-interval-ms=${@environment.getProperty('app.session-heartbeat.interval-ms', '300000')},data-active-window-ms=${@environment.getProperty('app.session-heartbeat.active-window-ms', '600000')},data-request-timeout-ms=${@environment.getProperty('app.session-heartbeat.request-timeout-ms', '15000')},data-retry-base-ms=${@environment.getProperty('app.session-heartbeat.retry-base-delay-ms', '1000')},data-max-retries=${@environment.getProperty('app.session-heartbeat.max-retries', '3')}"
+        defer></script>
 </nav>
 
 </body>

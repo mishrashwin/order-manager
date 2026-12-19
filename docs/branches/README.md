@@ -4,12 +4,14 @@ Branch records preserve the objective, implementation decisions, and validation 
 
 ## Naming convention
 
-For branch `<branch-name>`, maintain the paired files:
+For new work, use a sequential, date-prefixed pair: `<NN>-<YYYY-MM-DD>-<topic>.md` and `<NN>-<YYYY-MM-DD>-<topic>-TESTING.md`. Increment `NN` for each work record started on the same date. This prefix identifies documentation chronology, not the Git branch; record the Git branch name inside each document.
 
-- `docs/branches/<branch-name>.md` — development record.
-- `docs/branches/<branch-name>-TESTING.md` — QA and developer testing guide.
+For each work item, maintain the paired files described above:
 
-Use the repository's actual branch name, as returned by `git branch --show-current`. Start from [`../templates/BRANCH_DEVELOPMENT_TEMPLATE.md`](../templates/BRANCH_DEVELOPMENT_TEMPLATE.md) and [`../templates/BRANCH_TESTING_TEMPLATE.md`](../templates/BRANCH_TESTING_TEMPLATE.md). See the [Development Documentation Standard](../DEVELOPMENT_DOCUMENTATION_STANDARD.md) and [`../../AGENTS.md`](../../AGENTS.md) for required workflow.
+- `docs/branches/<NN>-<YYYY-MM-DD>-<topic>.md` — development record.
+- `docs/branches/<NN>-<YYYY-MM-DD>-<topic>-TESTING.md` — QA and developer testing guide.
+
+Start from [`../templates/BRANCH_DEVELOPMENT_TEMPLATE.md`](../templates/BRANCH_DEVELOPMENT_TEMPLATE.md) and [`../templates/BRANCH_TESTING_TEMPLATE.md`](../templates/BRANCH_TESTING_TEMPLATE.md). See the [Development Documentation Standard](../DEVELOPMENT_DOCUMENTATION_STANDARD.md) and [`../../AGENTS.md`](../../AGENTS.md) for required workflow.
 
 ## Branch records
 
@@ -33,3 +35,4 @@ Use the repository's actual branch name, as returned by `git branch --show-curre
 | Orders rendering with OSIV disabled | [OrdersRendering.md](OrdersRendering.md) | [OrdersRendering-TESTING.md](OrdersRendering-TESTING.md) |
 | Orders list service contract compile fix (main) | [main.md](main.md) | [main-TESTING.md](main-TESTING.md) |
 | Vendor PO Company header address correction | [Vendor_Address_Correction.md](Vendor_Address_Correction.md) | [Vendor_Address_Correction-TESTING.md](Vendor_Address_Correction-TESTING.md) |
+| Active-user session keep-alive (`session-expires`) | [01-2026-12-19-session-expiry.md](01-2026-12-19-session-expiry.md) | [01-2026-12-19-session-expiry-TESTING.md](01-2026-12-19-session-expiry-TESTING.md) |

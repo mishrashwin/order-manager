@@ -26,6 +26,7 @@ A comprehensive web-based **Order Management System** with multi-tenant architec
 - **Owner approval workflow** - Pending, rejected, and inactive companies cannot authenticate until the owner approves them
 - **Role-based access control** - USER, MANAGER, ADMIN roles
 - **Spring Security integration** - Form-based authentication with custom failure handling
+- **Active-user session protection** - Authenticated pages refresh the existing 30-minute session only while the visible user is active; idle tabs stop sending heartbeats.
 
 ### 👥 **User Management**
 - **Admin panel** - Company admins can create/manage users

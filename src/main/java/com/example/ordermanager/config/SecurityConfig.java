@@ -14,6 +14,12 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.DelegatingAuthenticationEntryPoint;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -24,6 +30,7 @@ import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.stream.Collectors;
 
 /**
@@ -57,6 +64,19 @@ public class SecurityConfig {
   public SecurityFilterChain filterChain(HttpSecurity http,
       DaoAuthenticationProvider authenticationProvider, AccessDeniedHandler accessDeniedHandler)
       throws Exception {
+    AntPathRequestMatcher heartbeatMatcher = new AntPathRequestMatcher("/session/heartbeat");
+    HttpSessionRequestCache requestCache = new HttpSessionRequestCache();
+    requestCache.setRequestMatcher(new NegatedRequestMatcher(heartbeatMatcher));
+    AuthenticationEntryPoint heartbeatEntryPoint = (request, response, authException) -> {
+      response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+      response.setHeader("Cache-Control", "no-store");
+      response.setHeader("Pragma", "no-cache");
+    };
+    LinkedHashMap<RequestMatcher, AuthenticationEntryPoint> entryPoints = new LinkedHashMap<>();
+    entryPoints.put(heartbeatMatcher, heartbeatEntryPoint);
+    DelegatingAuthenticationEntryPoint authenticationEntryPoint =
+        new DelegatingAuthenticationEntryPoint(entryPoints);
+    authenticationEntryPoint.setDefaultEntryPoint(new LoginUrlAuthenticationEntryPoint("/login"));
     http.csrf(csrf -> csrf.ignoringRequestMatchers(new AntPathRequestMatcher("/api/**"),
         new AntPathRequestMatcher("/support"))).authenticationProvider(authenticationProvider)
         .authorizeHttpRequests(auth -> auth
@@ -67,11 +87,13 @@ public class SecurityConfig {
             .hasRole("ADMIN")
             .requestMatchers("/dashboard", "/orders/**", "/clients/**", "/vendors/**")
             .hasAnyRole("USER", "MANAGER", "ADMIN").anyRequest().authenticated())
-        .exceptionHandling(exception -> exception.accessDeniedHandler(accessDeniedHandler))
+        .requestCache(cache -> cache.requestCache(requestCache))
         .formLogin(form -> form.loginPage("/login").failureHandler(authenticationFailureHandler())
             .successHandler(authenticationSuccessHandler()).permitAll())
         .logout(
-            logout -> logout.logoutUrl("/logout").logoutSuccessUrl("/login?logout").permitAll());
+            logout -> logout.logoutUrl("/logout").logoutSuccessUrl("/login?logout").permitAll())
+        .exceptionHandling(exception -> exception.accessDeniedHandler(accessDeniedHandler)
+            .authenticationEntryPoint(authenticationEntryPoint));
 
     return http.build();
   }

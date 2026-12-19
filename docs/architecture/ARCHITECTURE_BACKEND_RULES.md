@@ -209,6 +209,11 @@ Example:
 
 # 10. SECURITY HARDENING
 
+## Authenticated session heartbeat
+- Keep browser session extension separate from application availability keep-alive. The authenticated `GET /session/heartbeat` endpoint is read-only, performs no business/database work, and returns 204 only for an authenticated request backed by an existing servlet session.
+- Return 401 with no-store headers for anonymous/expired heartbeat requests using an endpoint-specific authentication entry point. Exclude only this endpoint from saved-request session creation so an anonymous heartbeat cannot create a session. Preserve normal form-login redirects, MVC CSRF protection, and all existing authorization rules.
+- The shared authenticated layout may send heartbeats only for a visible, recently active page. Never use a heartbeat to create a session, reauthenticate, clear drafts, or redirect/reload on expiration. Keep the server inactivity timeout authoritative and use a browser-session cookie rather than a fixed cookie max-age.
+
 ## Rules:
 - Validate all inputs
 - Never trust client-side validation

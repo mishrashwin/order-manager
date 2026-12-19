@@ -1,6 +1,6 @@
 # Branch: `<branch-name>`
 
-> Copy to `docs/branches/<branch-name>.md`, replace every placeholder, and mark inapplicable items `None` or `Not applicable`.
+> Copy to `docs/branches/<NN>-<YYYY-MM-DD>-<topic>.md`, replace every placeholder, and mark inapplicable items `None` or `Not applicable`.
 
 ## Branch and objective
 - **Branch name:** `<branch-name>`
