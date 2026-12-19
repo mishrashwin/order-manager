@@ -167,3 +167,14 @@
 | VPO-HDR-04 | Revisions clone the independent header snapshot while preserving Bill To, Ship To, and the issued source record | `VendorPoServiceTest.createRevision_keepsPriorVersionAndCopiesDraft` |
 | VPO-HDR-05 | PDF uses the Company header snapshot on the first and Terms pages and keeps Bill To/Ship To bound to their snapshots | `VendorPdfServiceSnapshotTest.rendersFromPersistedSnapshotValues`, `VendorPdfServiceIntegrationTest.generatePdf_rendersIndependentCompanyAndLocationAddressesOnBothPages` |
 | VPO-HDR-06 | V41 backfills only available Company addresses onto drafts and leaves issued PDF bytes and existing location snapshots unchanged | `VendorPoMigrationPostgresTest.v41_backfillsDraftHeaderAddressWithoutChangingIssuedPdf` |
+
+# Authenticated session heartbeat
+
+| ID | Scenario | Coverage |
+|---|---|---|
+| SESSION-01 | Existing authenticated session receives 204 without CSRF; response is no-store | `SecurityConfigCsrfTest.heartbeat_authenticatedExistingSession_returnsNoContentWithoutCsrf` |
+| SESSION-02 | Anonymous heartbeat returns 401, does not redirect, and creates no HTTP session | `SecurityConfigCsrfTest.heartbeat_anonymous_returnsUnauthorizedWithoutCreatingSessionOrRedirecting` |
+| SESSION-03 | Unauthenticated protected dashboard retains login redirect | `SecurityConfigCsrfTest.protectedDashboard_anonymousStillRedirectsToLogin` |
+| SESSION-04 | Dev, QA, and production keep 30-minute timeout, browser-session cookie, HttpOnly, and expected Secure | `SessionCookieProfileConfigurationTest.runtimeProfiles_keepTimeoutAndCookieSecurityWithoutPersistentMaxAge` |
+| SESSION-05 | Active, idle/resumed, 401 notification/form retention, logout stop, tenant and OWNER layouts | `AuthenticationE2EIT` |
+| SESSION-06 | Invalidated session cookie is treated as anonymous and gets heartbeat-specific 401 | `SecurityConfigCsrfTest.heartbeat_invalidatedSessionReturnsUnauthorized` |

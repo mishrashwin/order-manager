@@ -4,12 +4,14 @@ This standard applies to every feature, enhancement, bug-fix, and other developm
 
 ## Required branch documents
 
+Name paired work records `docs/branches/<NN>-<YYYY-MM-DD>-<topic>.md` and `docs/branches/<NN>-<YYYY-MM-DD>-<topic>-TESTING.md`. Use the next two-digit sequence for the start date and a concise topic slug. This prefix is independent of Git branch naming; record the exact branch returned by `git branch --show-current` inside both documents. Check the index before creating files so ongoing work updates its existing record.
+
 Create both documents before implementation, using the copy-ready files in [`templates/`](templates/):
 
-1. `docs/branches/<branch-name>.md` — implementation record for future developers.
-2. `docs/branches/<branch-name>-TESTING.md` — observable test guide for QA and developers.
+1. `docs/branches/<NN>-<YYYY-MM-DD>-<topic>.md` — implementation record for future developers.
+2. `docs/branches/<NN>-<YYYY-MM-DD>-<topic>-TESTING.md` — observable test guide for QA and developers.
 
-Use the exact branch name reported by `git branch --show-current`, replacing path separators or characters invalid in filenames with `-`. Keep the development and testing filenames paired. Register both in [`branches/README.md`](branches/README.md). Read existing branch records before beginning related work and update the existing record when continuing that branch.
+Record the exact branch name reported by `git branch --show-current` inside both documents. Keep the date-prefixed development and testing filenames paired. Register both in [`branches/README.md`](branches/README.md). Read existing branch records before beginning related work and update the existing record when continuing that branch.
 
 ## Development document requirements
 

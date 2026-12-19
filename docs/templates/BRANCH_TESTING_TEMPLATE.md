@@ -1,6 +1,6 @@
 # Branch Testing Guide: `<branch-name>`
 
-> Copy to `docs/branches/<branch-name>-TESTING.md`. Replace placeholders, give every scenario observable steps and expected results, and mark inapplicable areas explicitly.
+> Copy to `docs/branches/<NN>-<YYYY-MM-DD>-<topic>-TESTING.md`. Replace placeholders, give every scenario observable steps and expected results, and mark inapplicable areas explicitly.
 
 ## Feature overview and testing objective
 `<What users can do and what this guide verifies.>`

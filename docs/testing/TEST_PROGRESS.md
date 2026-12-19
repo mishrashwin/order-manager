@@ -13,6 +13,20 @@
 
 # Test Progress Log
 
+## Session-expiry navbar state (2026-12-19)
+- On confirmed heartbeat 401, the shared script now hides only the authenticated greeting and Logout navbar items. It preserves branding/navigation, the current form DOM, and the existing expiration alert/Sign in link; no backend behavior changed.
+- Extended `AuthenticationE2EIT.heartbeatUnauthorized_notifiesWithoutDiscardingInputOrRetrying` to assert both navbar items disappear while entered values remain. Playwright authentication E2E passed 13/13; `git diff --check` passed.
+
+## Active-user session reliability review (2026-12-19)
+- Focused MockMvc/profile tests: `SecurityConfigCsrfTest` 12/12 and `SessionCookieProfileConfigurationTest` 1/1 passed. Includes invalidated-session 401, no anonymous session creation, preserved login redirect, existing CSRF/logout behavior, role coverage, and profile cookie settings.
+- Authentication Playwright E2E: `AuthenticationE2EIT` 13/13 passed via direct Failsafe goals. Added shared-session multi-tab idle/401 behavior, bounded network-error retries, AbortController timeout retries, one-time notification, late 401 suppression after logout initiation, and existing auth/logout checks.
+- Temporary Maven settings were used to point at the existing user cache because machine settings target non-writable `C:\.m2`; the temporary file was removed after each run. The previous broad Surefire failure remains documented above and was not rerun in this focused review.
+
+## Active-user session keep-alive (2026-12-19)
+- Focused MockMvc/profile command using a temporary Maven settings file with `localRepository=C:/Users/mishr/.m2/repository`: `mvn -s target-maven-settings.xml -Dformatter.skip=true -Dtest=SecurityConfigCsrfTest,SessionCookieProfileConfigurationTest test` — Pass, 12 tests (11 security/CSRF tests and 1 profile settings test).
+- Existing Playwright auth E2E invoked directly through Failsafe goals to avoid the Surefire full-suite phase, using the same temporary settings: `mvn -s target-maven-settings.xml -Dformatter.skip=true -Dit.test=AuthenticationE2EIT test-compile failsafe:integration-test failsafe:verify` — Pass, 9 tests, including heartbeat active/idle/resume, 401/form retention, logout, tenant, and OWNER layout checks.
+- A separate `verify` attempt ran 454 Surefire tests and failed at two unrelated Order tests: `OrderControllerTest.ordersTemplate_displaysCreatedOnAndNullFallback` and `OrderServiceTest.searchOrderList_batchesItemSummariesAndFallsBackToLegacyFields`; Failsafe did not run in that attempt. No claim is made that the complete suite passes.
+
 ## Dashboard lightweight DTO projection (2026-12-02)
 - Added H2 PostgreSQL-mode repository coverage for tenant/date projection boundaries and item batch projection. Generated SQL shows only projected order/client columns and item order ID/name/quantity, with item rows ordered by ID even when inserted out of order. Item IDs are not selected into the production DTO.
 - Added service coverage for one batch call across IDs, no batch call for empty ranges, legacy summary fallback when item rows are empty, paired item summaries, and urgent DTO cutoff/status/order rules; controller tests preserve the model payload contract.

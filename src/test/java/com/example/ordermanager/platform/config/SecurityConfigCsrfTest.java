@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.example.ordermanager.company.controller.CompanyController;
 import com.example.ordermanager.config.CustomUserDetailsService;
 import com.example.ordermanager.config.SecurityConfig;
+import com.example.ordermanager.config.SessionHeartbeatController;
 import com.example.ordermanager.company.entity.Company;
 import com.example.ordermanager.order.entity.Order;
 import com.example.ordermanager.order.controller.OrderRestController;
@@ -34,9 +35,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MvcResult;
 
-@WebMvcTest(
-    controllers = {CompanyController.class, OrderRestController.class, SupportController.class})
+@WebMvcTest(controllers = {CompanyController.class, OrderRestController.class,
+    SupportController.class, SessionHeartbeatController.class})
 @AutoConfigureMockMvc
 @Import(SecurityConfig.class)
 @TestPropertySource(properties = "app.owner.email=owner@example.com")
@@ -108,6 +111,56 @@ class SecurityConfigCsrfTest {
   void logoutPost_withCsrf_redirectsToLogin() throws Exception {
     mockMvc.perform(post("/logout").with(csrf()).with(user("tenantUser").roles("USER")))
         .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login?logout"));
+  }
+
+  /** Verifies an authenticated session receives 204 without needing a CSRF token. */
+  @Test
+  void heartbeat_authenticatedExistingSession_returnsNoContentWithoutCsrf() throws Exception {
+    MockHttpSession session = new MockHttpSession();
+    mockMvc
+        .perform(get("/session/heartbeat").session(session).with(user("tenantUser").roles("USER")))
+        .andExpect(status().isNoContent())
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+            .string("Cache-Control", containsString("no-store")))
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+            .string("Pragma", "no-cache"));
+  }
+
+  /** Confirms tenant, ADMIN, and OWNER authorities share the authenticated heartbeat route. */
+  @Test
+  void heartbeat_supportsAuthenticatedRoles() throws Exception {
+    for (String role : new String[] {"USER", "ADMIN", "OWNER"}) {
+      mockMvc.perform(get("/session/heartbeat").session(new MockHttpSession())
+          .with(user("heartbeat-" + role).roles(role))).andExpect(status().isNoContent());
+    }
+  }
+
+  /** Verifies anonymous heartbeat is 401 and does not allocate an HTTP session. */
+  @Test
+  void heartbeat_anonymous_returnsUnauthorizedWithoutCreatingSessionOrRedirecting()
+      throws Exception {
+    MvcResult result =
+        mockMvc.perform(get("/session/heartbeat")).andExpect(status().isUnauthorized()).andReturn();
+    org.junit.jupiter.api.Assertions.assertNull(result.getRequest().getSession(false));
+  }
+
+  /** Verifies an invalidated session is treated as anonymous by the heartbeat entry point. */
+  @Test
+  void heartbeat_invalidatedSessionReturnsUnauthorized() throws Exception {
+    MockHttpSession invalidatedSession = new MockHttpSession();
+    invalidatedSession.invalidate();
+    MvcResult result = mockMvc.perform(get("/session/heartbeat").session(invalidatedSession))
+        .andExpect(status().isUnauthorized())
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+            .string("Cache-Control", containsString("no-store"))).andReturn();
+    org.junit.jupiter.api.Assertions.assertNull(result.getRequest().getSession(false));
+  }
+
+  /** Verifies heartbeat's entry point leaves protected MVC requests on the login redirect. */
+  @Test
+  void protectedDashboard_anonymousStillRedirectsToLogin() throws Exception {
+    mockMvc.perform(get("/dashboard")).andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("http://localhost/login"));
   }
 
   @Test

@@ -30,7 +30,7 @@ Engineering knowledge must evolve WITH the system, not after it.
 **Purpose**: Track work done per branch/feature for easy reference and knowledge sharing.
 
 **Process**:
-1. **Create branch-specific file**: When starting new work, create `docs/branches/{branch-name}.md`
+1. **Create work-specific files**: When starting new work, create paired files named `docs/branches/{NN}-{YYYY-MM-DD}-{topic}.md` and `docs/branches/{NN}-{YYYY-MM-DD}-{topic}-TESTING.md`. The prefix is for documentation chronology, not the Git branch name. `NN` is the next two-digit sequence for that date; use the Git branch name inside the document to identify the branch.
 2. **Document intent**: State what this branch aims to achieve
 3. **Track progress**: Log work done, decisions made, and outcomes
 4. **Reference in AGENTS.md**: This file is automatically consulted for context
@@ -65,7 +65,8 @@ Enhance Vendor PO feature with advanced GST calculations and multi-vendor suppor
 ```
 
 **Usage**:
-- Before starting work on a branch, check if `docs/branches/{current-branch}.md` exists
+- Before starting work, check `docs/branches/README.md` for the next sequence for today's date and review related work records.
+- Before continuing work, check whether a date-prefixed document already exists for the current Git branch and update it instead of creating duplicates.
 - Read the file to understand previous work and context
 - Update the file as work progresses
 - Reference key decisions when implementing related features
@@ -90,8 +91,8 @@ This ensures all developers have full context of what was done, why, and with wh
 3. **Get current branch and define scope**: `git branch --show-current`; identify the branch objective.
 4. **Check and read existing branch documents** under `docs/branches/` for context and prior decisions.
 5. **Create both required documents before implementation** if absent:
-   - `docs/branches/<branch-name>.md` from `docs/templates/BRANCH_DEVELOPMENT_TEMPLATE.md`
-   - `docs/branches/<branch-name>-TESTING.md` from `docs/templates/BRANCH_TESTING_TEMPLATE.md`
+   - `docs/branches/<NN>-<YYYY-MM-DD>-<topic>.md` from `docs/templates/BRANCH_DEVELOPMENT_TEMPLATE.md`
+   - `docs/branches/<NN>-<YYYY-MM-DD>-<topic>-TESTING.md` from `docs/templates/BRANCH_TESTING_TEMPLATE.md`
 6. **Define intended documentation updates**, including README and relevant engineering rule changes, in the branch development document.
 
 **Phase 2: Documentation & Implementation**

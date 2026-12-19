@@ -357,3 +357,8 @@ If any guideline is violated:
 ## Orders list lazy-loading regression
 - Keep spring.jpa.open-in-view=false for production-equivalent list rendering tests. Assert a page with multiple item rows and legacy fallback rows renders the complete table and pagination without LazyInitializationException.
 - Paginated orders must not fetch-join item collections. Verify item name/quantity summaries are loaded in one batch for current page IDs and computed before the service transaction closes.
+# Authenticated session heartbeat coverage
+- Verify authenticated heartbeat is 204 and anonymous heartbeat is 401 without a login redirect or newly created session; GET requires no CSRF token and responses are non-cacheable.
+- Preserve a regression assertion that ordinary unauthenticated protected MVC requests still redirect to login and existing logout/authorization/CSRF behavior remains unchanged.
+- Exercise heartbeat timing with test-configured short intervals in the existing browser infrastructure. Cover active/idle/hidden/resumed behavior, terminal 401 notification with form DOM retained, logout stop behavior, and shared tenant/privileged layout integration where supported.
+- Verify each deployed profile retains its 30-minute server inactivity timeout, omits cookie max-age, and preserves its intended HTTP-only and secure settings.

@@ -369,6 +369,8 @@ Load scripts at the end of body or defer:
 <script defer src="/js/dashboard.js"></script>
 ```
 
+For authenticated session activity, load one dedicated deferred script through the shared authenticated navbar. Track real user interaction and skip hidden tabs; do not add per-feature heartbeat code. On 401, show an in-page notice without redirecting, reloading, or clearing form fields/sessionStorage drafts.
+
 ---
 
 # 9. PDF TEMPLATES
