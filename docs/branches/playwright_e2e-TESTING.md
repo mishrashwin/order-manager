@@ -208,3 +208,8 @@ Neither application finding was modified during the investigation. Both warnings
 
 
 These are previously reported validation results. No test suite was rerun while updating this guide.
+# Hibernate pagination runtime follow-up (2026-12-20)
+
+- Fresh PostgreSQL-backed Playwright run completed two Orders scenarios with zero failures, errors, or skips. The Failsafe XML report is under target/failsafe-reports/TEST-com.example.ordermanager.e2e.core.CoreModulesReadOnlyE2EIT.xml.
+- Hibernate SQL and query diagnostics are in target/p2-postgres-orders-e2e-final.log. No HHH90003004 match was present. Page SQL used database offset/fetch and item summaries used one order_id IN query for page IDs.
+- Scenarios covered unfiltered and all-history fallback, search-only, date-only, combined filters, and second-page navigation. The earlier 11-warning finding describes the older source snapshot; the current runtime did not reproduce it.

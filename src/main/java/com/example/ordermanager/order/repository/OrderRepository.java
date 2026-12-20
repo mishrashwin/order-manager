@@ -88,7 +88,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
       @Param("search") String search, @Param("startDate") LocalDate startDate,
       @Param("endDate") LocalDate endDate, Pageable pageable);
 
-  @EntityGraph(attributePaths = {"company", "client", "orderItems", "orderItems.product"})
+  @EntityGraph(attributePaths = {"company", "client"})
   Page<Order> findByCompanyIdAndOrderDateBetween(Long companyId, LocalDate startDate,
       LocalDate endDate, Pageable pageable);
 

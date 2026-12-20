@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.example.ordermanager.admin.dto.ClientOrderStatDTO;
 import com.example.ordermanager.dashboard.dto.DashboardOrderDTO;
@@ -166,7 +167,7 @@ class OrderServiceTest {
     assertThat(order.getDisplayQuantitySummary()).isEqualTo("1");
   }
 
-  /** Verifies multi-item summaries and the legacy fallback for an order without item records. */
+  /** Verifies the active date-page query and maps only its IDs to batched item summaries. */
   @Test
   void searchOrderList_batchesItemSummariesAndFallsBackToLegacyFields() {
     Order withItems = new Order("Client", "Legacy", 9, 100.0, OrderStatus.CREATED, START, END);
@@ -174,19 +175,41 @@ class OrderServiceTest {
     Order withoutItems = new Order("Client", "Legacy Product", 3, 100.0, OrderStatus.CREATED,
         START, END);
     withoutItems.setId(22L);
-    PageRequest pageable = PageRequest.of(0, 10);
-    when(orderRepository.findByCompanyIdAndOrderDateBetween(eq(5L), any(LocalDate.class),
-        any(LocalDate.class), eq(pageable)))
-        .thenReturn(new PageImpl<>(List.of(withItems, withoutItems)));
+    PageRequest pageable = PageRequest.of(2, 2);
+    Page<Order> orderPage = new PageImpl<>(List.of(withItems, withoutItems), pageable, 6);
+    when(orderRepository.findOrdersByCompanyAndDateRange(5L, START, END, pageable))
+        .thenReturn(orderPage);
     when(orderRepository.findDashboardItemsByOrderIds(List.of(21L, 22L))).thenReturn(List.of(
         new DashboardOrderItemDTO(21L, " Alpha ", 2),
         new DashboardOrderItemDTO(21L, "Beta", 4)));
 
     Page<OrderListRow> result = orderService.searchOrderList(5L, null, START, END, pageable);
 
+    assertThat(result.getNumber()).isEqualTo(2);
+    assertThat(result.getSize()).isEqualTo(2);
+    assertThat(result.getTotalElements()).isEqualTo(6);
     assertThat(result.getContent()).extracting(OrderListRow::displayProductSummary)
         .containsExactly("Alpha [2], Beta [4]", "Legacy Product [3]");
+    verify(orderRepository).findOrdersByCompanyAndDateRange(5L, START, END, pageable);
     verify(orderRepository).findDashboardItemsByOrderIds(List.of(21L, 22L));
+    verify(orderRepository, never()).findByCompanyIdAndOrderDateBetween(eq(5L), any(LocalDate.class),
+        any(LocalDate.class), any());
+    verifyNoMoreInteractions(orderRepository);
+  }
+
+  /** Returns an empty page without issuing a batch item query. */
+  @Test
+  void searchOrderList_emptyPageSkipsItemSummaryQuery() {
+    PageRequest pageable = PageRequest.of(0, 10);
+    when(orderRepository.findOrdersByCompanyAndDateRange(5L, START, END, pageable))
+        .thenReturn(Page.empty(pageable));
+
+    Page<OrderListRow> result = orderService.searchOrderList(5L, null, START, END, pageable);
+
+    assertThat(result.getContent()).isEmpty();
+    verify(orderRepository).findOrdersByCompanyAndDateRange(5L, START, END, pageable);
+    verify(orderRepository, never()).findDashboardItemsByOrderIds(anyCollection());
+    verifyNoMoreInteractions(orderRepository);
   }
 
   /** Preserves the seven-day inclusive cutoff, overdue inclusion, and final-status exclusion. */
