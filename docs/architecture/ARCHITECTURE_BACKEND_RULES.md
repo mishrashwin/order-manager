@@ -149,6 +149,12 @@ public class GlobalExceptionHandler {}
 - BusinessException
 - SystemException
 
+For JSON error responses, expose timestamps as ISO-8601 strings (for example
+`Instant.now().toString()`) rather than Java-time objects in response maps. This keeps error
+serialization independent of Jackson Java-time module registration. Generic error responses must
+retain a controlled public message and must not expose exception details or request paths; cover
+this by serializing the response body with a plain Jackson `ObjectMapper` in a regression test.
+
 ---
 
 # 7. LOGGING STANDARD

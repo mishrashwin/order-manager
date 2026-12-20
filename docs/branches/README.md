@@ -36,3 +36,4 @@ Start from [`../templates/BRANCH_DEVELOPMENT_TEMPLATE.md`](../templates/BRANCH_D
 | Orders list service contract compile fix (main) | [main.md](main.md) | [main-TESTING.md](main-TESTING.md) |
 | Vendor PO Company header address correction | [Vendor_Address_Correction.md](Vendor_Address_Correction.md) | [Vendor_Address_Correction-TESTING.md](Vendor_Address_Correction-TESTING.md) |
 | Active-user session keep-alive (`session-expires`) | [01-2026-12-19-session-expiry.md](01-2026-12-19-session-expiry.md) | [01-2026-12-19-session-expiry-TESTING.md](01-2026-12-19-session-expiry-TESTING.md) |
+| Global exception JSON timestamp serialization reliability | [02-2026-12-20-global-exception-serialization.md](02-2026-12-20-global-exception-serialization.md) | [02-2026-12-20-global-exception-serialization-TESTING.md](02-2026-12-20-global-exception-serialization-TESTING.md) |

@@ -178,3 +178,9 @@
 | SESSION-04 | Dev, QA, and production keep 30-minute timeout, browser-session cookie, HttpOnly, and expected Secure | `SessionCookieProfileConfigurationTest.runtimeProfiles_keepTimeoutAndCookieSecurityWithoutPersistentMaxAge` |
 | SESSION-05 | Active, idle/resumed, 401 notification/form retention, logout stop, tenant and OWNER layouts | `AuthenticationE2EIT` |
 | SESSION-06 | Invalidated session cookie is treated as anonymous and gets heartbeat-specific 401 | `SecurityConfigCsrfTest.heartbeat_invalidatedSessionReturnsUnauthorized` |
+# Global exception JSON serialization
+
+| ID | Scenario | Coverage |
+|---|---|---|
+| GEH-01 | Serialize generic HTTP 500 body with plain Jackson; assert textual parseable timestamp and expected status/error/message fields | `GlobalExceptionHandlerTest.genericFailureSerializesSafeJsonWithoutExposingExceptionOrRequestPath` |
+| GEH-02 | Ensure generic exception message, exception class, stack/cause details, and request path are absent from serialized JSON | `GlobalExceptionHandlerTest.genericFailureSerializesSafeJsonWithoutExposingExceptionOrRequestPath` |

@@ -13,7 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.util.unit.DataSize;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -41,7 +41,7 @@ public class GlobalExceptionHandler {
       return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(body);
     }
     Map<String, Object> body = new LinkedHashMap<>();
-    body.put("timestamp", LocalDateTime.now());
+    body.put("timestamp", Instant.now().toString());
     body.put("status", HttpStatus.PAYLOAD_TOO_LARGE.value());
     body.put("error", "Payload Too Large");
     body.put("message", "Uploaded file exceeds the configured size limit.");
@@ -52,7 +52,7 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(OrderNotFoundException.class)
   public ResponseEntity<Object> handleOrderNotFound(OrderNotFoundException ex, WebRequest request) {
     Map<String, Object> body = new LinkedHashMap<>();
-    body.put("timestamp", LocalDateTime.now());
+    body.put("timestamp", Instant.now().toString());
     body.put("status", HttpStatus.NOT_FOUND.value());
     body.put("error", "Order Not Found");
     body.put("message", ex.getMessage());
@@ -148,7 +148,7 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(Exception.class)
   public ResponseEntity<Object> handleGeneric(Exception exception, WebRequest request) {
     Map<String, Object> body = new LinkedHashMap<>();
-    body.put("timestamp", LocalDateTime.now());
+    body.put("timestamp", Instant.now().toString());
     body.put("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
     body.put("error", "Internal Server Error");
     body.put("message",
