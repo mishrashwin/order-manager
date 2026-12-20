@@ -148,6 +148,7 @@
 - Verify malformed ISO date parameters are caught by the Orders filter fallback, which clears date/search values and renders a validation message instead of returning an unhandled error.
 - Playwright regression `CoreModulesReadOnlyE2EIT.dashboardCustomRange_survivesClientsVendorsRefreshAndIndependentOrdersFilters` covers Dashboard → Clients/Vendors → Dashboard, refresh, Orders filter independence, URL/storage state, displayed orders, and Dashboard reset.
 - Playwright regressions `CoreModulesReadOnlyE2EIT.ordersCustomFilters_surviveNavigationRefreshAndFilteredPagination` and `ordersCreationOrderingAndMalformedDates_areStableAndHandled` cover Orders state restoration through Clients/Vendors and refresh, filtered page two, deterministic created-time ordering with ties/nulls, and malformed dates.
+- Pagination audit cases `OrderServiceTest.searchOrderList_batchesItemSummariesAndFallsBackToLegacyFields` and `OrderListPaginationRepositoryTest` verify the active list query paths, filter combinations, page ID batching, tenant boundaries, SQL pagination, summary behavior, and page/sort boundaries. See the paired 2026-12-20 pagination audit testing guide for results and limits.
 - Verify Order `@PrePersist` initializes UTC `createdAt` through MVC/service/REST persistence and later updates preserve the original instant. PostgreSQL V40 backfill uses earliest same-company `CREATED` activity and leaves unmatched legacy orders NULL.
 
 ## Orders list service contract tests

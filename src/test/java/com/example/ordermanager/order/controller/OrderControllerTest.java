@@ -91,9 +91,9 @@ class OrderControllerTest {
         Files.readString(Path.of("src", "main", "resources", "templates", "orders", "list.html"),
             StandardCharsets.UTF_8);
 
-    assertThat(template).contains("<span>Created On</span>");
-    assertThat(template).contains("Newest first");
+    assertThat(template).contains("<th class=\"om-sortable\">Created On</th>");
     assertThat(template).contains("@orderCreatedAtDisplayFormatter.format(order.createdAt)");
+    assertThat(template).contains("order.createdAt.toInstant().toEpochMilli() : ''");
     assertThat(template).contains("#temporals.format(order.orderDate, 'dd MMM yyyy')");
   }
 
